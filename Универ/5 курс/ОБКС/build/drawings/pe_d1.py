@@ -122,36 +122,47 @@ def draw_pe():
     return total
 
 
-def draw_d1(pz_pages: int = 44, pe_sheets: int = 2):
-    cols = [48.0, 95.0, 14.0, 12.0, 16.0]
-    headers = ["Обозначение", "Наименование", "Формат", "Кол.\nлист.", "Приме-\nчание"]
+def draw_d1(pz_pages: int = 72, pe_sheets: int = 2):
+    """Ведомость документов строго по СТП 01-2024 БГУИР (Приложение Д):
+    3 столбца – Обозначение (55 мм), Наименование (90 мм), Дополнительные сведения (40 мм),
+    разделы «Текстовые документы» и «Графические документы»."""
+    cols = [55.0, 90.0, 40.0]
+    headers = ["Обозначение", "Наименование", "Дополнитель-\nные сведения"]
     desig = D.doc_id("D1")
-    entries = [
-        (D.PROJECT["pz_code"], "Пояснительная записка", "А4", str(pz_pages), ""),
-        (D.doc_id("C1"), "Локальная компьютерная сеть. Схема структурная", "А3", "1", "Прил. А"),
-        (D.doc_id("C2"), "Локальная компьютерная сеть. Схема СКС функциональная", "А2", "1", "Прил. Б"),
-        (D.doc_id("C3"), "Локальная компьютерная сеть. План здания", "А3", "2", "Прил. В"),
+    text_docs = [
+        (D.PROJECT["pz_code"], "Локальная компьютерная сеть. Пояснительная записка", f"{pz_pages} с."),
         (D.doc_id("PE"), "Локальная компьютерная сеть. Перечень оборудования, изделий и материалов",
-         "А4", str(pe_sheets), "Прил. Д"),
-        (D.doc_id("D1"), "Ведомость документов", "А4", "1", "Прил. Е"),
+         f"Формат А4 ({pe_sheets} л.)"),
+        (D.doc_id("D1"), "Локальная компьютерная сеть. Ведомость документов", "Формат А4 (1 л.)"),
+    ]
+    gfx_docs = [
+        (D.doc_id("C1"), "Локальная компьютерная сеть. Схема СКС структурная", "Формат А3 (1 л.)"),
+        (D.doc_id("C2"), "Локальная компьютерная сеть. Схема СКС функциональная", "Формат А3 (1 л.)"),
+        (D.doc_id("C3"), "Локальная компьютерная сеть. План здания", "Формат А3 (2 л.)"),
     ]
     tmp_c = Canvas(210, 297)
     c = sheet("А4")
     xs, y_start = _draw_table_grid(c, 20.0, 5.0, 252.0, cols, headers)
-    r_i = 0
-    for code, title, fmt, cnt, note in entries:
-        lines = tmp_c.wrap(title, 3.0, cols[1] - 4.0)
-        for li, ln in enumerate(lines):
-            cy = y_start + r_i * ROW_H + ROW_H / 2
-            if li == 0:
-                c.text_fit(xs[0] + 1.8, cy, code, 2.8, cols[0] - 3.0)
-                c.text(xs[2] + cols[2] / 2, cy, fmt, 3.0, anchor="middle", vcenter=True)
-                c.text(xs[3] + cols[3] / 2, cy, cnt, 3.0, anchor="middle", vcenter=True)
-                if note:
-                    c.text_fit(xs[4] + cols[4] / 2, cy, note, 2.5, cols[4] - 1.5, anchor="middle")
-            c.text_fit(xs[1] + 2.0, cy, ln, 3.0, cols[1] - 3.5)
+    r_i = 1
+
+    def _put_group(gtitle, entries):
+        nonlocal r_i
+        cy = y_start + r_i * ROW_H + ROW_H / 2
+        c.text(xs[1] + cols[1] / 2, cy, gtitle, 3.2, anchor="middle", vcenter=True, underline=True)
+        r_i += 2
+        for code, title, info in entries:
+            lines = tmp_c.wrap(title, 3.0, cols[1] - 4.0)
+            for li, ln in enumerate(lines):
+                cy = y_start + r_i * ROW_H + ROW_H / 2
+                if li == 0:
+                    c.text_fit(xs[0] + 2.0, cy, code, 2.8, cols[0] - 3.5)
+                    c.text_fit(xs[2] + cols[2] / 2, cy, info, 2.8, cols[2] - 3.0, anchor="middle")
+                c.text_fit(xs[1] + 2.0, cy, ln, 3.0, cols[1] - 3.5)
+                r_i += 1
             r_i += 1
-        r_i += 1  # пустая строка между документами для читаемости
+
+    _put_group("Текстовые документы", text_docs)
+    _put_group("Графические документы", gfx_docs)
 
     title_form2(c, desig, ["Локальная компьютерная сеть.", "Ведомость документов"], sheet_no=1, sheets=1)
     c.save(OUT / f"{desig.replace(' ', '_')}")

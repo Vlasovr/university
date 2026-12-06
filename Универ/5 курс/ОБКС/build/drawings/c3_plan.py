@@ -373,8 +373,7 @@ def draw_b1():
     leader(c, (cab[0] + cab[2], cab[1]), (cv[0], cv[1] + 10))
     legend(c, 25, 198, 192, 88, 1)
     tech_req(c, 284, 128, 129, 106, 1, font_h=2.25)
-    c.text(158, 13, "План здания 1  М 1:50", 3.5, anchor="middle", underline=True)
-    title_form1(c, D.doc_id("C3"), ["Локальная компьютерная", "сеть.", "План здания"], sheet_no=1, sheets=2,
+    title_form1(c, D.doc_id("C3"), ["Локальная компьютерная", "сеть.", "План здания 1"], sheet_no=1, sheets=2,
                 scale="1:50")
     c.save(OUT / f"{D.doc_id('C3').replace(' ', '_')}_лист1")
 
@@ -410,8 +409,7 @@ def draw_b2():
     leader(c, (cab[0] + cab[2], cab[1]), (cv[0], cv[1] + 10))
     legend(c, 25, 198, 195, 88, 2)
     tech_req(c, 226, 173, 187, 62, 2, font_h=1.95)
-    c.text(165, 11.5, "План здания 2  М 1:50", 3.5, anchor="middle", underline=True)
-    title_form1(c, D.doc_id("C3"), ["Локальная компьютерная", "сеть.", "План здания"], sheet_no=2, sheets=2,
+    title_form1(c, D.doc_id("C3"), ["Локальная компьютерная", "сеть.", "План здания 2"], sheet_no=2, sheets=2,
                 scale="1:50")
     c.save(OUT / f"{D.doc_id('C3').replace(' ', '_')}_лист2")
 

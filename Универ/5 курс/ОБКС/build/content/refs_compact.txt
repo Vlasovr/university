@@ -1,0 +1,33 @@
+@law_pd_by | О защите персональных данных : Закон Респ. Беларусь от 7 мая 2021 г. № 99-З // Национальный правовой Интернет-портал Республики Беларусь. – 2021. – 2/2819.
+@olifer2020 | Олифер, В. Г. Компьютерные сети. Принципы, технологии, протоколы : юбилейное изд. / В. Г. Олифер, Н. А. Олифер. – 6-е изд. – СПб. : Питер, 2020. – 1008 с.
+@tanenbaum2023 | Таненбаум, Э. С. Компьютерные сети / Э. С. Таненбаум, Н. Фимстер, Д. Уэзеролл. – 6-е изд. – СПб. : Питер, 2023. – 992 с.
+@smirnova2013 | Технологии коммутации и маршрутизации в локальных компьютерных сетях / Е. В. Смирнова [и др.] ; под ред. А. В. Пролетарского. – М. : Изд-во МГТУ им. Н. Э. Баумана, 2013. – 389 с.
+@semenov2010 | Семёнов, А. Б. Структурированные кабельные системы / А. Б. Семёнов, С. К. Стрижаков, И. Р. Сунчелей. – 5-е изд. – М. : ДМК Пресс, 2010. – 640 с.
+@ieee8023 | IEEE Std 802.3-2022. IEEE Standard for Ethernet (incl. 1000BASE-T, 2.5GBASE-T, PoE 802.3af/at/bt). – New York : IEEE, 2022. – 7025 p.
+@ieee8021q | IEEE Std 802.1Q-2022. IEEE Standard for Local and Metropolitan Area Networks – Bridges and Bridged Networks. – New York : IEEE, 2022. – 2163 p.
+@ieee80211ax | IEEE Std 802.11ax-2021. Wireless LAN Medium Access Control and Physical Layer Specifications – High-Efficiency WLAN. – New York : IEEE, 2021. – 767 p.
+@rfc1918 | RFC 1918. Address Allocation for Private Internets / Y. Rekhter [et al.]. – IETF, 1996. – 9 p.
+@rfc8200 | RFC 8200. Internet Protocol, Version 6 (IPv6) Specification / S. Deering, R. Hinden. – IETF, 2017. – 42 p.
+@rfc4862 | RFC 4862. IPv6 Stateless Address Autoconfiguration / S. Thomson, T. Narten, T. Jinmei. – IETF, 2007. – 30 p.
+@rfc4890 | RFC 4890. Recommendations for Filtering ICMPv6 Messages in Firewalls / E. Davies, J. Mohacsi. – IETF, 2007. – 42 p.
+@rfc7296 | RFC 7296. Internet Key Exchange Protocol Version 2 (IKEv2) / C. Kaufman [et al.]. – IETF, 2014. – 140 p.
+@rfc2784 | RFC 2784. Generic Routing Encapsulation (GRE) / D. Farinacci [et al.]. – IETF, 2000. – 9 p.
+@rfc5737 | RFC 5737. IPv4 Address Blocks Reserved for Documentation (and RFC 3849 for IPv6) / J. Arkko, M. Cotton, L. Vegoda. – IETF, 2010. – 6 p.
+@itur_p525 | ITU-R P.525-5. Calculation of free-space attenuation. – Geneva : ITU, 2024. – 8 p.
+@itur_p1238 | ITU-R P.1238-12. Propagation data and prediction methods for the planning of indoor radiocommunication systems. – Geneva : ITU, 2023. – 42 p.
+@iso11801 | ISO/IEC 11801-1:2017. Information technology – Generic cabling for customer premises – Part 1: General requirements. – Geneva : ISO/IEC, 2017. – 68 p.
+@iso14763_2 | ISO/IEC 14763-2:2019. Information technology – Implementation and operation of customer premises cabling – Part 2: Planning and installation. – Geneva : ISO/IEC, 2019. – 114 p.
+@tia5682e | ANSI/TIA-568.2-E. Balanced Twisted-Pair Telecommunications Cabling and Components Standard. – Arlington : TIA, 2024.
+@en50174_2 | EN 50174-2:2018. Information technology – Cabling installation – Part 2: Installation planning and practices inside buildings. – Brussels : CENELEC, 2018.
+@gost53246 | ГОСТ Р 53246-2025. Информационные технологии. Системы кабельные структурированные. Проектирование основных узлов системы. – М. : Российский институт стандартизации, 2025.
+@tkp339 | ТКП 339-2022 (33240). Электроустановки на напряжение до 750 кВ. Линии электропередачи воздушные и токопроводы, устройства распределительные и трансформаторные подстанции. – Минск : Минэнерго, 2022.
+@sn40401 | СН 4.04.01-2019. Системы электрооборудования жилых и общественных зданий. – Минск : Минстройархитектуры, 2020.
+@mikrotik_hex_refresh | MikroTik hEX refresh (E50UG) и документация RouterOS v7 [Электронный ресурс]. – Режим доступа: https://mikrotik.com/product/hex_2024. – Дата доступа: 26.10.2026.
+@tplink_sg2016p | TP-Link TL-SG2016P Omada Smart Switch и JetStream CLI Reference Guide [Электронный ресурс]. – Режим доступа: https://www.tp-link.com/en/business-networking/omada-sdn-switch/tl-sg2016p/. – Дата доступа: 26.10.2026.
+@tplink_eap613 | TP-Link EAP613 AX1800 Ceiling Mount Wi-Fi 6 Access Point [Электронный ресурс]. – Режим доступа: https://www.tp-link.com/en/business-networking/omada-sdn-access-point/eap613/. – Дата доступа: 26.10.2026.
+@synology_ds223j | Synology DiskStation DS223j : характеристики и документация DSM [Электронный ресурс]. – Режим доступа: https://www.synology.com/en-global/products/DS223j. – Дата доступа: 26.10.2026.
+@pantum_cp1100dn | Цветной лазерный принтер Pantum CP1100DN [Электронный ресурс]. – Режим доступа: https://www.pantum.ru/products/laser-devices/cvetnoj-printer-cp1100dn/. – Дата доступа: 26.10.2026.
+@bt_internet | Тарифы РУП «Белтелеком» на услуги доступа к сети Интернет и VPN для юридических лиц [Электронный ресурс]. – Режим доступа: https://beltelecom.by/business/internet. – Дата доступа: 26.10.2026.
+@mpt_rch | Порядок использования радиочастотного спектра и регистрации РЭС (БелГИЭ) [Электронный ресурс]. – Режим доступа: https://belgie.by/. – Дата доступа: 26.10.2026.
+@onliner_cat | Каталог Onliner : сетевое, серверное, компьютерное оборудование и СКС в Республике Беларусь [Электронный ресурс]. – Режим доступа: https://catalog.onliner.by/. – Дата доступа: 26.10.2026.
+@shopby_cat | Торговый портал Shop.by : цены на сетевое оборудование и периферию в Республике Беларусь [Электронный ресурс]. – Режим доступа: https://shop.by/. – Дата доступа: 26.10.2026.

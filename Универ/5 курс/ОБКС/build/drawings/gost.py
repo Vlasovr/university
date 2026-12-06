@@ -164,6 +164,8 @@ def sheet(fmt: str):
     w, h = FORMATS[fmt]
     c = Canvas(w, h)
     c.rect(20, 5, w - 25, h - 10, S_MAIN)
+    # Обозначение формата под правым нижним углом рамки по ГОСТ 2.104 (СТП 01-2024 Прил. Д)
+    c.text(w - 6, h - 1.5, f"Формат {fmt}", 2.3, anchor="end")
     return c
 
 
@@ -187,8 +189,8 @@ def _left_block(c, x0, y0, rows_changes, signers, header_row_h=5):
         yy = y0 + r * 5
         thick = (r == rows_changes or r == rows_changes + 1)
         c.line(x0, yy, xs[-1], yy, S_MAIN if thick else S_THIN)
-    # вертикальные
-    for i, xx in enumerate(xs[1:-1], start=1):
+    # вертикальные (включая правую границу левого блока xs[-1]!)
+    for i, xx in enumerate(xs[1:], start=1):
         if i == 1:  # между «Изм» и «Лист» – только в верхних строках
             c.line(xx, y0, xx, y0 + (rows_changes + 1) * 5, S_MAIN)
         else:
@@ -209,8 +211,8 @@ def title_form1(c: Canvas, designation: str, name_lines: list[str], sheet_no=1, 
     x0 = c.w - 5 - 185
     y0 = c.h - 5 - 55
     c.rect(x0, y0, 185, 55, S_MAIN, fill="white")
-    signers = [("Разраб.", developer), ("Пров.", checker), ("Т. контр.", ""), ("", ""), ("Н. контр.", ""),
-               ("Утв.", "")]
+    signers = [("Разраб.", developer), ("Пров.", checker), ("Т. контр.", ""), ("Реценз.", ""), ("Н. контр.", ""),
+               ("Утверд.", "")]
     xl = _left_block(c, x0, y0, 4, signers)
     # правая часть
     c.line(xl, y0 + 15, x0 + 185, y0 + 15, S_MAIN)
