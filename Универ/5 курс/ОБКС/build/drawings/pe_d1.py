@@ -1,0 +1,164 @@
+"""Текстовые конструкторские документы на формате А4 (ГОСТ 2.104 формы 2 и 2а):
+  * ПЭ – Перечень оборудования, изделий и материалов;
+  * Д1 – Ведомость документов.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+
+import data as D  # noqa: E402
+from gost import S_MAIN, S_THIN, Canvas, sheet, title_form2, title_form2a  # noqa: E402
+
+OUT = HERE.parent.parent / "Чертежи"
+ROW_H = 8.0
+
+
+def _draw_table_grid(c: Canvas, x0, y0, y_end, cols, headers, vert_headers=()):
+    """Сетка текстового документа ГОСТ 2.701 с шапкой 15 мм и строками 8 мм."""
+    xs = [x0]
+    for cw in cols:
+        xs.append(xs[-1] + cw)
+    head_h = 15.0
+    c.line(x0, y0 + head_h, xs[-1], y0 + head_h, S_MAIN)
+    for xx in xs[1:-1]:
+        c.line(xx, y0, xx, y_end, S_MAIN)
+    for i, hd in enumerate(headers):
+        cx = xs[i] + cols[i] / 2
+        if i in vert_headers:
+            c.text(cx, y0 + head_h / 2, hd, 3.0, anchor="middle", rot=-90, vcenter=True)
+        else:
+            lines = hd.split("\n")
+            if len(lines) == 1:
+                c.text_fit(cx, y0 + head_h / 2, hd, 3.0, cols[i] - 1.2, anchor="middle")
+            else:
+                c.text_fit(cx, y0 + head_h / 2 - 2.3, lines[0], 2.7, cols[i] - 1.2, anchor="middle")
+                c.text_fit(cx, y0 + head_h / 2 + 2.3, lines[1], 2.7, cols[i] - 1.2, anchor="middle")
+    y = y0 + head_h + ROW_H
+    while y < y_end - 0.5:
+        c.line(x0, y, xs[-1], y, S_THIN)
+        y += ROW_H
+    return xs, y0 + head_h
+
+
+def draw_pe():
+    cols = [20.0, 110.0, 10.0, 45.0]
+    headers = ["Поз.\nобознач.", "Наименование", "Кол.", "Примечание"]
+    # Собираем плоский список строк: (kind, pos, name, qty, note)
+    # kind: 'blank' | 'group' | 'item' | 'cont'
+    tmp_c = Canvas(210, 297)
+    rows: list[tuple] = []
+    by_group: dict[str, list[D.Item]] = {}
+    for it in D.bom():
+        if not it.in_pe:
+            continue
+        by_group.setdefault(it.group, []).append(it)
+
+    for g_idx, g in enumerate(D.GROUPS):
+        items = by_group.get(g, [])
+        if not items:
+            continue
+        if g_idx > 0:
+            rows.append(("blank", "", "", "", ""))
+        rows.append(("group", "", g, "", ""))
+        for it in items:
+            wrapped = tmp_c.wrap(it.name, 3.0, cols[1] - 4.0)
+            q = str(int(it.qty)) if float(it.qty).is_integer() else str(it.qty)
+            note = it.maker if it.maker != "—" else ""
+            if it.unit not in ("шт.",):
+                note = (f"{it.unit}; " + note).rstrip("; ")
+            rows.append(("item", it.pos, wrapped[0], q, note))
+            for cont in wrapped[1:]:
+                rows.append(("cont", "", cont, "", ""))
+        if g == D.GROUPS[1]:
+            # Личные смартфоны сотрудников (не закупаются)
+            rows.append(("item", "", "Личные смартфоны сотрудников", "22", "Не закупаются"))
+
+    # Разбиение на листы: лист 1 вмещает 29 строк (y=20..252), последующие – 32 строки (y=20..277)
+    pages: list[list[tuple]] = []
+    idx = 0
+    while idx < len(rows):
+        cap = 29 if len(pages) == 0 else 32
+        while idx < len(rows) and rows[idx][0] == "blank" and len(pages) > 0:
+            idx += 1
+        end = min(len(rows), idx + cap)
+        # Не разрываем многострочную позицию между листами
+        while end < len(rows) and end > idx and rows[end][0] == "cont":
+            end -= 1
+        # Не оставляем одиночный заголовок группы внизу листа
+        while end > idx and rows[end - 1][0] in ("group", "blank"):
+            end -= 1
+        pages.append(rows[idx:end])
+        idx = end
+
+    total = len(pages)
+    desig = D.doc_id("PE")
+    for pno, chunk in enumerate(pages, start=1):
+        c = sheet("А4")
+        y_end = 252.0 if pno == 1 else 277.0
+        xs, y_start = _draw_table_grid(c, 20.0, 5.0, y_end, cols, headers, vert_headers=(2,))
+        for r_i, (kind, pos, name, qty, note) in enumerate(chunk):
+            cy = y_start + r_i * ROW_H + ROW_H / 2
+            if kind == "group":
+                c.text(xs[1] + cols[1] / 2, cy, name, 3.2, anchor="middle", vcenter=True, underline=True)
+            elif kind in ("item", "cont"):
+                if pos:
+                    c.text_fit(xs[0] + cols[0] / 2, cy, pos, 2.9, cols[0] - 2.0, anchor="middle")
+                c.text_fit(xs[1] + 2.0, cy, name, 3.0, cols[1] - 3.5)
+                if qty:
+                    c.text(xs[2] + cols[2] / 2, cy, qty, 3.0, anchor="middle", vcenter=True)
+                if note:
+                    c.text_fit(xs[3] + 2.0, cy, note, 2.7, cols[3] - 3.0)
+        if pno == 1:
+            title_form2(c, desig, ["Локальная компьютерная сеть.", "Перечень оборудования,",
+                                   "изделий и материалов"], sheet_no=1, sheets=total)
+        else:
+            title_form2a(c, desig, sheet_no=pno)
+        c.save(OUT / f"{desig.replace(' ', '_')}_лист{pno}")
+    return total
+
+
+def draw_d1(pz_pages: int = 44, pe_sheets: int = 2):
+    cols = [48.0, 95.0, 14.0, 12.0, 16.0]
+    headers = ["Обозначение", "Наименование", "Формат", "Кол.\nлист.", "Приме-\nчание"]
+    desig = D.doc_id("D1")
+    entries = [
+        (D.PROJECT["pz_code"], "Пояснительная записка", "А4", str(pz_pages), ""),
+        (D.doc_id("C1"), "Локальная компьютерная сеть. Схема структурная", "А3", "1", "Прил. А"),
+        (D.doc_id("C2"), "Локальная компьютерная сеть. Схема СКС функциональная", "А2", "1", "Прил. Б"),
+        (D.doc_id("C3"), "Локальная компьютерная сеть. План здания", "А3", "2", "Прил. В"),
+        (D.doc_id("PE"), "Локальная компьютерная сеть. Перечень оборудования, изделий и материалов",
+         "А4", str(pe_sheets), "Прил. Д"),
+        (D.doc_id("D1"), "Ведомость документов", "А4", "1", "Прил. Е"),
+    ]
+    tmp_c = Canvas(210, 297)
+    c = sheet("А4")
+    xs, y_start = _draw_table_grid(c, 20.0, 5.0, 252.0, cols, headers)
+    r_i = 0
+    for code, title, fmt, cnt, note in entries:
+        lines = tmp_c.wrap(title, 3.0, cols[1] - 4.0)
+        for li, ln in enumerate(lines):
+            cy = y_start + r_i * ROW_H + ROW_H / 2
+            if li == 0:
+                c.text_fit(xs[0] + 1.8, cy, code, 2.8, cols[0] - 3.0)
+                c.text(xs[2] + cols[2] / 2, cy, fmt, 3.0, anchor="middle", vcenter=True)
+                c.text(xs[3] + cols[3] / 2, cy, cnt, 3.0, anchor="middle", vcenter=True)
+                if note:
+                    c.text_fit(xs[4] + cols[4] / 2, cy, note, 2.5, cols[4] - 1.5, anchor="middle")
+            c.text_fit(xs[1] + 2.0, cy, ln, 3.0, cols[1] - 3.5)
+            r_i += 1
+        r_i += 1  # пустая строка между документами для читаемости
+
+    title_form2(c, desig, ["Локальная компьютерная сеть.", "Ведомость документов"], sheet_no=1, sheets=1)
+    c.save(OUT / f"{desig.replace(' ', '_')}")
+
+
+if __name__ == "__main__":
+    pz_p = int(sys.argv[1]) if len(sys.argv) > 1 else 44
+    n_pe = draw_pe()
+    draw_d1(pz_pages=pz_p, pe_sheets=n_pe)
+    print(f"ok: PE sheets={n_pe}, D1 pz_pages={pz_p}")

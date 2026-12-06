@@ -1,0 +1,14 @@
+@rfc2131 | RFC 2131. Dynamic Host Configuration Protocol / R. Droms. – Fremont : IETF, 1997. – 45 p.
+@rfc3849 | RFC 3849. IPv6 Address Prefix Reserved for Documentation / G. Huston, A. Lord, P. Smith. – Fremont : IETF, 2004. – 4 p.
+@rfc4193 | RFC 4193. Unique Local IPv6 Unicast Addresses / R. Hinden, B. Haberman. – Fremont : IETF, 2005. – 16 p.
+@rfc4890 | RFC 4890. Recommendations for Filtering ICMPv6 Messages in Firewalls / E. Davies, J. Mohacsi. – Fremont : IETF, 2007. – 43 p.
+@rfc5737 | RFC 5737. IPv4 Address Blocks Reserved for Documentation / J. Arkko, M. Cotton, L. Vegoda. – Fremont : IETF, 2010. – 6 p.
+@rfc5905 | RFC 5905. Network Time Protocol Version 4: Protocol and Algorithms Specification / D. Mills [et al.]. – Fremont : IETF, 2010. – 110 p.
+@rfc8106 | RFC 8106. IPv6 Router Advertisement Options for DNS Configuration / J. Jeong [et al.]. – Fremont : IETF, 2017. – 22 p.
+@ros7_firewall | RouterOS Documentation: Firewall [Электронный ресурс] / MikroTik. – Режим доступа: https://help.mikrotik.com/docs/display/ROS/Firewall. – Дата доступа: 26.10.2026.
+@ros7_ipsec | RouterOS Documentation: IPsec [Электронный ресурс] / MikroTik. – Режим доступа: https://help.mikrotik.com/docs/display/ROS/IPsec. – Дата доступа: 26.10.2026.
+@ros7_nd | RouterOS Documentation: Neighbor Discovery [Электронный ресурс] / MikroTik. – Режим доступа: https://help.mikrotik.com/docs/display/ROS/Neighbor+discovery. – Дата доступа: 26.10.2026.
+@ros7_ntp | RouterOS Documentation: NTP [Электронный ресурс] / MikroTik. – Режим доступа: https://help.mikrotik.com/docs/display/ROS/NTP. – Дата доступа: 26.10.2026.
+@tplink_jetstream_cli | JetStream Smart Switches CLI Reference Guide [Электронный ресурс] / TP-Link. – Режим доступа: https://www.tp-link.com/support/download/tl-sg2016p/. – Дата доступа: 26.10.2026.
+@tplink_eap613_ug | TP-Link EAP613 AX1800 Ceiling Mount Wi-Fi 6 Access Point: User Guide [Электронный ресурс] / TP-Link. – Режим доступа: https://www.tp-link.com/support/download/eap613/. – Дата доступа: 26.10.2026.
+@synology_dsm_doc | Synology DiskStation Manager (DSM) Documentation: SMB, Snapshot Replication, Hyper Backup [Электронный ресурс] / Synology Inc. – Режим доступа: https://kb.synology.com/en-global/DSM. – Дата доступа: 26.10.2026.
