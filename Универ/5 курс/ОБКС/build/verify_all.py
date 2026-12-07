@@ -1,4 +1,4 @@
-"""Автоматическая проверка собранного курсового проекта."""
+"""Автоматическая проверка собранного курсового проекта (СТП 01-2024 БГУИР)."""
 from __future__ import annotations
 
 import re
@@ -14,6 +14,8 @@ CONTENT = HERE / "content"
 DRAWINGS = ROOT / "Чертежи"
 OUT_DOCX = ROOT / "Результат" / "250541_Власов_РЕ_вариант_4_ОбКС_ПЗ.docx"
 OUT_PDF = ROOT / "Результат" / "250541_Власов_РЕ_вариант_4_ОбКС_ПЗ.pdf"
+OUT_CFG_DOCX = ROOT / "Результат" / "ГУИР.400201.004_Приложение_Г_Листинги_конфигураций.docx"
+OUT_CFG_PDF = ROOT / "Результат" / "ГУИР.400201.004_Приложение_Г_Листинги_конфигураций.pdf"
 
 sys.path.insert(0, str(HERE))
 import data as D  # noqa: E402
@@ -23,14 +25,25 @@ import build_pz as B  # noqa: E402
 def check_sources():
     errors = []
     ref_db = B.load_refs()
-    # Проверяем все .md на неразрешённые ключи, дубликаты меток и запрещённую разметку
     all_blocks = [B.parse_md((CONTENT / fn).read_text(encoding="utf-8")) for fn in B.MD_FILES]
     reg = B.Registry(ref_db)
     reg.scan(all_blocks)
 
     for fi, fn in enumerate(B.MD_FILES):
         raw = (CONTENT / fn).read_text(encoding="utf-8")
-        # проверка резолвинга
+        in_code = False
+        for lno, line in enumerate(raw.splitlines(), 1):
+            s = line.strip()
+            if s.startswith("```"):
+                in_code = not in_code
+                continue
+            if in_code:
+                continue
+            if "—" in line:
+                errors.append(f"Длинное тире '—' в {fn}:{lno}")
+            if not s.startswith(("|", "Таблица[", "Формула[")) and re.search(r"−\d", line):
+                errors.append(f"Знак '−' перед числом в тексте {fn}:{lno} (нужно слово «минус»)")
+
         for b in all_blocks[fi]:
             if b["type"] == "para":
                 reg.resolve(b["text"])
@@ -43,16 +56,26 @@ def check_sources():
                     for c in r:
                         reg.resolve(c)
 
+    # Проверка пробелов перед двоеточием в библиографии (СТП 01-2024, п. 2.8.6 примеч. 4)
+    refs_raw = (CONTENT / "refs_compact.txt").read_text(encoding="utf-8")
+    if "Режим доступа:" in refs_raw or "Дата доступа:" in refs_raw:
+        errors.append("В refs_compact.txt отсутствует пробел перед ':' в «Режим/Дата доступа :»")
+
     if reg.missing_refs:
         errors.append(f"Отсутствуют описания источников: {sorted(reg.missing_refs)}")
     if reg.missing_labels:
         errors.append(f"Битые перекрёстные ссылки: {sorted(reg.missing_labels)}")
     if len(reg.figs) != 16:
         errors.append(f"Ожидалось 16 рисунков, найдено: {len(reg.figs)}")
+    if len(reg.tabs) != 46:
+        errors.append(f"Ожидалось 46 таблиц, найдено: {len(reg.tabs)}")
     if len(reg.cite_order) > 33:
         errors.append(f"Слишком много источников ({len(reg.cite_order)} > 33)")
 
-    # Проверяем, что все файлы рисунков существуют
+    _, total = D.bom_totals()
+    if abs(total - 29805.94) > 0.01:
+        errors.append(f"Неожиданный итог сметы в data.py: {total:.2f} != 29805.94")
+
     for blocks in all_blocks:
         for b in blocks:
             if b["type"] == "fig":
@@ -60,18 +83,15 @@ def check_sources():
                 if not ip.exists() or ip.stat().st_size < 1000:
                     errors.append(f"Нет файла рисунка: {ip}")
 
-    # Проверяем, что в bom_full нет запрещённой графы «№» (СТП 01-2024)
     _, bom_hdr, _ = B.gen_table_data("bom_full")
     if any(h.strip() in ("№", "№ п/п") for h in bom_hdr):
         errors.append(f"Запрещённая графа № в bom_full: {bom_hdr}")
 
-    # Проверяем наличие конфигов
     for fn in ("RT1.rsc", "RT2.rsc", "SW1.cfg", "SW2.cfg"):
         p = CONTENT / "configs" / fn
         if not p.exists() or p.stat().st_size < 500:
             errors.append(f"Конфиг отсутствует или слишком короткий: {p}")
 
-    # Проверяем все чертежи (svg, pdf, png)
     expected_drawings = [
         f"{D.doc_id('C1').replace(' ', '_')}",
         f"{D.doc_id('C2').replace(' ', '_')}",
@@ -90,6 +110,43 @@ def check_sources():
     return errors, reg
 
 
+def check_docx_typography():
+    errors = []
+    if not OUT_DOCX.exists():
+        return ["Нет итогового DOCX"]
+    doc = docx.Document(str(OUT_DOCX))
+
+    # Проверяем кегль таблиц (>= 12 pt; исключаем 1x1 кодовые листинги и 1x3 формулы без рамок)
+    small_tbl_runs = []
+    for ti, tbl in enumerate(doc.tables):
+        if len(tbl.columns) == 1 and len(tbl.rows) == 1:
+            continue  # кодовый блок
+        if len(tbl.columns) == 3 and len(tbl.rows) == 1:
+            continue  # формула
+        for row in tbl.rows:
+            for cell in row.cells:
+                for p in cell.paragraphs:
+                    for r in p.runs:
+                        if r.text.strip() and r.font.size is not None:
+                            pt = r.font.size.pt
+                            if pt < 11.9:
+                                small_tbl_runs.append((ti, pt, r.text[:25]))
+    if small_tbl_runs:
+        errors.append(f"Найдены ячейки таблиц с кеглем < 12 пт ({len(small_tbl_runs)} шт.), примеры: {small_tbl_runs[:5]}")
+
+    # Проверяем кегль TOC (строго 14 пт)
+    bad_toc_pts = []
+    for p in doc.paragraphs:
+        if p.style and p.style.name in ("toc 1", "toc 2", "toc 3"):
+            for r in p.runs:
+                if r.text.strip() and r.font.size is not None and abs(r.font.size.pt - 14.0) > 0.1:
+                    bad_toc_pts.append((r.font.size.pt, r.text[:30]))
+    if bad_toc_pts:
+        errors.append(f"В СОДЕРЖАНИИ найден кегль != 14 пт: {bad_toc_pts[:5]}")
+
+    return errors
+
+
 def check_outputs():
     errors = []
     if not OUT_DOCX.exists():
@@ -98,68 +155,187 @@ def check_outputs():
     if not OUT_PDF.exists():
         errors.append("Нет итогового PDF")
         return errors, {}
+    if not OUT_CFG_DOCX.exists() or OUT_CFG_DOCX.stat().st_size < 10000:
+        errors.append(f"Отсутствует отдельный DOCX Приложения Г: {OUT_CFG_DOCX}")
+    if not OUT_CFG_PDF.exists() or OUT_CFG_PDF.stat().st_size < 10000:
+        errors.append(f"Отсутствует отдельный PDF Приложения Г: {OUT_CFG_PDF}")
+        return errors, {}
 
     pdf = pymupdf.open(str(OUT_PDF))
+    cfg_pdf = pymupdf.open(str(OUT_CFG_PDF))
     full_txt = "\n".join(p.get_text() for p in pdf)
     bad = re.findall(r"\?\?[a-z]+:[a-zA-Z0-9_]+\?\?|\[НЕТ ОПИСАНИЯ|\[@[a-zA-Z0-9_]+|Обновите оглавление|Error!|Ошибка!", full_txt)
     if bad:
         errors.append(f"Найдены неразрешённые маркеры/ошибки в PDF: {bad[:10]}")
 
-    # Проверка отсутствия артефактов из шаблона Вадима и старого шифра
     vadim_leaks = re.findall(r"Дулинец|150541|юридической компани|Chateau|LTE6|Antex|Blackview|Zpas|005 ПЗ|250541\.004", full_txt, re.I)
     if vadim_leaks:
         errors.append(f"Утечка из шаблона Вадима / старого шифра: {set(vadim_leaks)}")
 
-    # Проверка ключевых цифр проекта
-    for needle in ("31\u00a0605,94", "ГУИР.400201.004", "MikroTik hEX refresh", "TL-SG2016P", "EAP613", "DS223j", "CP1100DN"):
+    for needle in ("29\u00a0805,94", "ГУИР.400201.004", "MikroTik hEX refresh", "TL-SG2016P", "EAP613", "DS223j", "CP1100DN"):
         alt = needle.replace("\u00a0", " ")
         if needle not in full_txt and alt not in full_txt:
             errors.append(f"В PDF не найдено обязательное значение: {alt}")
 
-    # Проверка отсутствия пустых страниц (get_image_info учитывает только реально нарисованные на странице XObject)
+    # Проверка отсутствия непредусмотренных пустых страниц (страницы-разделители А–Е содержат текст «ПРИЛОЖЕНИЕ X»)
     blank_pages = []
     for i, page in enumerate(pdf, start=1):
         txt_clean = re.sub(r"\s+", "", page.get_text())
         if len(txt_clean) <= 4 and len(page.get_image_info()) == 0:
             blank_pages.append(i)
     if blank_pages:
-        errors.append(f"Обнаружены пустые страницы в PDF: {blank_pages}")
+        errors.append(f"Обнаружены пустые страницы в ПЗ PDF: {blank_pages}")
 
-    # Проверка, что содержание на 1 странице и содержит разделы
-    toc_pages = [i + 1 for i, p in enumerate(pdf[:6]) if "СОДЕРЖАНИЕ" in p.get_text()]
-    intro_pages = [i + 1 for i, p in enumerate(pdf[:8]) if "ВВЕДЕНИЕ" in p.get_text() and "СОДЕРЖАНИЕ" not in p.get_text() and "ОБЗОР ЛИТЕРАТУРЫ" not in p.get_text()]
-    if toc_pages and intro_pages and intro_pages[0] - toc_pages[0] > 1:
-        errors.append(f"СОДЕРЖАНИЕ занимает > 1 страницы (стр. {toc_pages[0]}..{intro_pages[0]-1})")
-    toc_pages_txt = "\n".join(pdf[i].get_text() for i in range(min(6, pdf.page_count)))
-    if "ОБЗОР ЛИТЕРАТУРЫ" not in toc_pages_txt or "ЗАКЛЮЧЕНИЕ" not in toc_pages_txt:
-        errors.append("Оглавление в первых 6 страницах PDF не содержит разделов")
+    cfg_blank = []
+    for i, page in enumerate(cfg_pdf, start=1):
+        txt_clean = re.sub(r"\s+", "", page.get_text())
+        if len(txt_clean) <= 4:
+            cfg_blank.append(i)
+    if cfg_blank:
+        errors.append(f"Обнаружены пустые страницы в PDF Приложения Г (Д2): {cfg_blank}")
 
-    # Проверка объёма списка использованных источников (цель – 2 страницы)
-    bib_start = next((i + 1 for i, p in enumerate(pdf) if "СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ" in p.get_text() and "СОДЕРЖАНИЕ" not in p.get_text()), None)
-    app_a = next((i + 1 for i, p in enumerate(pdf) if "ПРИЛОЖЕНИЕ А" in p.get_text() and "СОДЕРЖАНИЕ" not in p.get_text()), None)
+    # Проверка объёма СОДЕРЖАНИЯ (1–2 стр. при кегле 14 пт)
+    pages_norm = [re.sub(r"\s+", " ", p.get_text()) for p in pdf]
+    toc_start = next((i + 1 for i, t in enumerate(pages_norm[:6]) if "СОДЕРЖАНИЕ" in t), None)
+    intro_page = B._find_intro_page_idx(pages_norm) + 1
+    toc_span = (intro_page - toc_start) if toc_start else None
+    if toc_span is None or toc_span < 1 or toc_span > 2:
+        errors.append(f"СОДЕРЖАНИЕ занимает {toc_span} стр. (стр. {toc_start}..{intro_page - 1}), требуется 1–2 стр.")
+
+    toc_pages_txt = "\n".join(pdf[i].get_text() for i in range((toc_start or 1) - 1, intro_page - 1))
+    for req_tok in ("ОБЗОР ЛИТЕРАТУРЫ", "ЗАКЛЮЧЕНИЕ", "Приложение А (обязательное)", "Приложение Е (обязательное)"):
+        if req_tok not in toc_pages_txt:
+            errors.append(f"В СОДЕРЖАНИИ не найдено: {req_tok!r}")
+
+    # Проверка совпадения номеров страниц в СОДЕРЖАНИИ с фактическими страницами PDF
+    all_blocks = [B.parse_md((CONTENT / fn).read_text(encoding="utf-8")) for fn in B.MD_FILES]
+    headings = []
+    sec = sub = pt = 0
+    for blocks in all_blocks:
+        for b in blocks:
+            tp = b["type"]
+            if tp == "h_unnum":
+                t = b["text"].upper()
+                headings.append((1, t, t))
+            elif tp == "h1":
+                sec += 1; sub = pt = 0
+                t = b["text"].upper()
+                headings.append((1, f"{sec} {t}", t))
+            elif tp == "h2":
+                sub += 1; pt = 0
+                headings.append((2, f"{sec}.{sub} {b['text']}", b["text"]))
+            elif tp == "h3":
+                pt += 1
+                headings.append((3, f"{sec}.{sub}.{pt} {b['text']}", b["text"]))
+    headings.append((1, "СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ", "СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ"))
+    for let, atitle in B.APPENDIX_LIST:
+        headings.append((1, f"Приложение {let} (обязательное) {atitle}", f"ПРИЛОЖЕНИЕ {let}"))
+
+    actual_toc, _ = B.extract_toc_pages(OUT_PDF, headings)
+    toc_flat = re.sub(r"\s+", " ", toc_pages_txt)
+    toc_mismatches = []
+    for _, lbl, real_p in actual_toc:
+        # Ищем конец заголовка (последние 22 символа) + точки + число
+        tail = re.escape(lbl[-22:].strip())
+        m = re.search(tail + r"[\s\.·…]+(\d+)\b", toc_flat)
+        if m:
+            shown = int(m.group(1))
+            if shown != real_p:
+                toc_mismatches.append((lbl, shown, real_p))
+    if toc_mismatches:
+        errors.append(f"Расхождение номеров страниц в TOC: {toc_mismatches[:8]}")
+
+    # Проверка объёма списка использованных источников (<= 2 стр.)
+    bib_start = next((i + 1 for i in range(intro_page - 1, pdf.page_count)
+                      if "СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ" in pages_norm[i]), None)
+    app_a = next((i + 1 for i in range(intro_page - 1, pdf.page_count)
+                  if "ПРИЛОЖЕНИЕ А" in pages_norm[i]), None)
     bib_pages = (app_a - bib_start) if (bib_start and app_a) else None
-    if bib_pages is not None and bib_pages > 2:
-        errors.append(f"Список источников занимает {bib_pages} стр. (стр. {bib_start}–{app_a-1}), требуется <= 2 стр.")
+    if bib_pages is None or bib_pages > 2:
+        errors.append(f"Список источников занимает {bib_pages} стр. (стр. {bib_start}–{(app_a or 1)-1}), требуется <= 2 стр.")
+
+    # Проверка, что все 6 приложений А–Е – отдельные пустые книжные страницы-разделители
+    app_pages = {}
+    for let, _ in B.APPENDIX_LIST:
+        hits = [i + 1 for i in range(intro_page - 1, pdf.page_count) if f"ПРИЛОЖЕНИЕ {let}" in pages_norm[i]]
+        if len(hits) != 1:
+            errors.append(f"ПРИЛОЖЕНИЕ {let} найдено на страницах {hits} (ожидалась ровно 1)")
+        else:
+            pno = hits[0]
+            app_pages[let] = pno
+            pg = pdf[pno - 1]
+            if pg.rect.width > pg.rect.height:
+                errors.append(f"ПРИЛОЖЕНИЕ {let} (стр. {pno}) имеет альбомную ориентацию вместо книжной А4")
+            if len(pg.get_image_info()) > 0:
+                errors.append(f"ПРИЛОЖЕНИЕ {let} (стр. {pno}) содержит изображение (должен быть пустой разделитель)")
+    if len(app_pages) == 6 and app_a is not None and (pdf.page_count - app_a + 1) != 6:
+        errors.append(f"После ПРИЛОЖЕНИЯ А (стр. {app_a}) всего {pdf.page_count - app_a + 1} стр., ожидалось ровно 6")
+
+    # Проверка «Продолжение таблицы» (нет 1-строчных «хвостов» и нет безымянных разрывов таблиц)
+    cont_hits = re.findall(r"Продолжение таблицы \d+\.\d+", full_txt)
+    orphan_conts = []
+    unlabelled_splits = []
+    for pidx in range(intro_page - 1, (bib_start or pdf.page_count) - 1):
+        pg = pdf[pidx]
+        tf = pg.find_tables(strategy="lines_strict")
+        tbls = sorted(
+            [t for t in tf.tables if t.col_count >= 2 and t.row_count >= 2],
+            key=lambda t: t.bbox[1],
+        )
+        if not tbls:
+            continue
+        top_t = tbls[0]
+        if top_t.bbox[1] < 95:
+            above_txt = pg.get_text(clip=pymupdf.Rect(0, 0, pg.rect.width, top_t.bbox[1] + 2))
+            if "Таблица " not in above_txt and "Продолжение таблицы " not in above_txt:
+                unlabelled_splits.append((pidx + 1, top_t.row_count))
+            elif "Продолжение таблицы " in above_txt and top_t.row_count <= 2:
+                orphan_conts.append((pidx + 1, above_txt.strip()))
+    if unlabelled_splits:
+        errors.append(f"Таблицы, перенесённые на новую стр. без «Продолжение таблицы»: {unlabelled_splits}")
+    if orphan_conts:
+        errors.append(f"Однострочные продолжения таблиц: {orphan_conts}")
+
+    # Проверка синхронизации Ведомости документов Д1 с ПЗ и Д2
+    d1_pdf_path = DRAWINGS / f"{D.doc_id('D1').replace(' ', '_')}.pdf"
+    if d1_pdf_path.exists():
+        d1_txt = re.sub(r"\s+", " ", "\n".join(p.get_text() for p in pymupdf.open(str(d1_pdf_path))))
+        if f"{pdf.page_count} с." not in d1_txt:
+            errors.append(f"В Д1 не найдено актуальное число страниц ПЗ: «{pdf.page_count} с.»")
+        if f"{cfg_pdf.page_count} с." not in d1_txt:
+            errors.append(f"В Д1 не найдено актуальное число страниц Д2: «{cfg_pdf.page_count} с.»")
+        if "ГУИР.400201.004 Д2" not in d1_txt:
+            errors.append("В Д1 отсутствует запись «ГУИР.400201.004 Д2»")
 
     info = {
         "pdf_pages": pdf.page_count,
+        "cfg_pages": cfg_pdf.page_count,
         "chars": len(full_txt),
+        "toc_start": toc_start,
+        "toc_span": toc_span,
+        "intro_page": intro_page,
         "bib_start": bib_start,
         "bib_pages": bib_pages,
-        "toc_page": toc_pages[0] if toc_pages else None,
-        "intro_page": intro_pages[0] if intro_pages else None,
-        "toc_preview": toc_pages_txt[:1200],
+        "app_pages": app_pages,
+        "cont_tables": cont_hits,
     }
     return errors, info
 
 
 if __name__ == "__main__":
     e1, reg = check_sources()
-    e2, info = check_outputs()
+    e2 = check_docx_typography()
+    e3, info = check_outputs()
     print(f"Cited refs: {len(reg.cite_order)}, tables: {len(reg.tabs)}, eqs: {len(reg.eqs)}, figs: {len(reg.figs)}")
     if info:
-        print(f"PDF pages: {info['pdf_pages']}, chars: {info['chars']}, TOC p.{info['toc_page']} -> Intro p.{info['intro_page']}, Bib: {info['bib_pages']} p. (from p.{info['bib_start']})")
-    all_err = e1 + e2
+        print(
+            f"PDF pages: {info['pdf_pages']} (+ Д2 configs: {info['cfg_pages']} p.), "
+            f"chars: {info['chars']}, TOC: p.{info['toc_start']} ({info['toc_span']} p.) -> Intro p.{info['intro_page']}, "
+            f"Bib: {info['bib_pages']} p. (from p.{info['bib_start']})"
+        )
+        print(f"Appendices: {info['app_pages']}")
+        print(f"Продолжение таблицы ({len(info['cont_tables'])}): {info['cont_tables']}")
+    all_err = e1 + e2 + e3
     if all_err:
         print("ERRORS:")
         for e in all_err:

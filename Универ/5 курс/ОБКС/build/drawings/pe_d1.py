@@ -122,7 +122,7 @@ def draw_pe():
     return total
 
 
-def draw_d1(pz_pages: int = 72, pe_sheets: int = 2):
+def draw_d1(pz_pages: int = 72, pe_sheets: int = 2, cfg_pages: int | None = None):
     """Ведомость документов строго по СТП 01-2024 БГУИР (Приложение Д):
     3 столбца – Обозначение (55 мм), Наименование (90 мм), Дополнительные сведения (40 мм),
     разделы «Текстовые документы» и «Графические документы»."""
@@ -131,10 +131,18 @@ def draw_d1(pz_pages: int = 72, pe_sheets: int = 2):
     desig = D.doc_id("D1")
     text_docs = [
         (D.PROJECT["pz_code"], "Локальная компьютерная сеть. Пояснительная записка", f"{pz_pages} с."),
+    ]
+    if cfg_pages:
+        text_docs.append(
+            (f"{D.PROJECT['doc_prefix']} Д2",
+             "Локальная компьютерная сеть. Листинги конфигураций сетевых устройств",
+             f"Формат А4 ({cfg_pages} с.)")
+        )
+    text_docs.extend([
         (D.doc_id("PE"), "Локальная компьютерная сеть. Перечень оборудования, изделий и материалов",
          f"Формат А4 ({pe_sheets} л.)"),
         (D.doc_id("D1"), "Локальная компьютерная сеть. Ведомость документов", "Формат А4 (1 л.)"),
-    ]
+    ])
     gfx_docs = [
         (D.doc_id("C1"), "Локальная компьютерная сеть. Схема СКС структурная", "Формат А3 (1 л.)"),
         (D.doc_id("C2"), "Локальная компьютерная сеть. Схема СКС функциональная", "Формат А3 (1 л.)"),
@@ -169,7 +177,8 @@ def draw_d1(pz_pages: int = 72, pe_sheets: int = 2):
 
 
 if __name__ == "__main__":
-    pz_p = int(sys.argv[1]) if len(sys.argv) > 1 else 44
+    pz_p = int(sys.argv[1]) if len(sys.argv) > 1 else 72
+    cfg_p = int(sys.argv[2]) if len(sys.argv) > 2 else None
     n_pe = draw_pe()
-    draw_d1(pz_pages=pz_p, pe_sheets=n_pe)
-    print(f"ok: PE sheets={n_pe}, D1 pz_pages={pz_p}")
+    draw_d1(pz_pages=pz_p, pe_sheets=n_pe, cfg_pages=cfg_p)
+    print(f"ok: PE sheets={n_pe}, D1 pz_pages={pz_p}, cfg_pages={cfg_p}")

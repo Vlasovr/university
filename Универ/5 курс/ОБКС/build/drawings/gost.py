@@ -237,9 +237,10 @@ def title_form1(c: Canvas, designation: str, name_lines: list[str], sheet_no=1, 
     c.text(xr + 41, y0 + 17.5, "Масштаб", 2.5, anchor="middle", vcenter=True)
     c.text(xr + 2.5, y0 + 27.5, lit, 3.5, anchor="middle", vcenter=True)
     c.text(xr + 41, y0 + 27.5, scale, 3.5, anchor="middle", vcenter=True)
-    # Лист / Листов
+    # Лист / Листов (СТП 01-2024 п. 3.1.4.1: если документ состоит из одного листа, графу «Лист» не заполняют)
     c.line(xr + 20, y0 + 35, xr + 20, y0 + 40, S_MAIN)
-    c.text(xr + 10, y0 + 37.5, f"Лист {sheet_no}", 2.5, anchor="middle", vcenter=True)
+    sheet_lbl = "Лист" if sheets == 1 else f"Лист {sheet_no}"
+    c.text(xr + 10, y0 + 37.5, sheet_lbl, 2.5, anchor="middle", vcenter=True)
     c.text(xr + 35, y0 + 37.5, f"Листов {sheets}", 2.5, anchor="middle", vcenter=True)
     c.text_fit(xr + 25, y0 + 47.5, org, 5, 48, anchor="middle")
 
@@ -269,7 +270,8 @@ def title_form2(c: Canvas, designation: str, name_lines: list[str], sheet_no=1, 
     c.text(xr + 22.5, y0 + 17.5, "Лист", 2.5, anchor="middle", vcenter=True)
     c.text(xr + 40, y0 + 17.5, "Листов", 2.5, anchor="middle", vcenter=True)
     c.text(xr + 2.5, y0 + 22.5, lit, 3.5, anchor="middle", vcenter=True)
-    c.text(xr + 22.5, y0 + 22.5, str(sheet_no), 3.5, anchor="middle", vcenter=True)
+    if sheets > 1:
+        c.text(xr + 22.5, y0 + 22.5, str(sheet_no), 3.5, anchor="middle", vcenter=True)
     c.text(xr + 40, y0 + 22.5, str(sheets), 3.5, anchor="middle", vcenter=True)
     c.text_fit(xr + 25, y0 + 32.5, org, 5, 48, anchor="middle")
 

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import copy
+import io
 import re
 import subprocess
 import sys
@@ -35,6 +36,8 @@ TASK_DOC = ROOT / "Документы" / "250541_ЛЗ_Власов_Р.Е_вар�
 OUT_DIR = ROOT / "Результат"
 OUT_DOCX = OUT_DIR / "250541_Власов_РЕ_вариант_4_ОбКС_ПЗ.docx"
 OUT_PDF = OUT_DIR / "250541_Власов_РЕ_вариант_4_ОбКС_ПЗ.pdf"
+OUT_CFG_DOCX = OUT_DIR / "ГУИР.400201.004_Приложение_Г_Листинги_конфигураций.docx"
+OUT_CFG_PDF = OUT_DIR / "ГУИР.400201.004_Приложение_Г_Листинги_конфигураций.pdf"
 XSLT_PATH = Path("/Applications/Microsoft Word.app/Contents/Resources/mathml2omml.xsl")
 
 sys.path.insert(0, str(HERE))
@@ -143,14 +146,22 @@ def suppress_hyphenation(p):
     pPr.append(OxmlElement("w:suppressAutoHyphens"))
 
 
-def set_exact_first_line_indent(p, first_line_twips=709, left_twips=0):
-    """Явно задаёт w:ind на уровне абзаца (перекрывает отступы numbering.xml в Word и LibreOffice)."""
+def set_exact_first_line_indent(p, first_line_twips=709, left_twips=0, hanging_twips=0):
+    """Явно задаёт w:ind на уровне абзаца (перекрывает отступы numbering.xml в Word и LibreOffice).
+
+    При hanging_twips > 0 первая строка начинается на (left_twips - hanging_twips),
+    а перенесённые 2-я и последующие строки выравниваются по left_twips (под 1-й буквой заголовка,
+    СТП 01-2024, п. 2.1.1, 2.2.5, прил. Л).
+    """
     pPr = p._p.get_or_add_pPr()
     for el in pPr.findall(qn("w:ind")):
         pPr.remove(el)
     ind = OxmlElement("w:ind")
     ind.set(qn("w:left"), str(left_twips))
-    ind.set(qn("w:firstLine"), str(first_line_twips))
+    if hanging_twips > 0:
+        ind.set(qn("w:hanging"), str(hanging_twips))
+    else:
+        ind.set(qn("w:firstLine"), str(first_line_twips))
     pPr.append(ind)
 
 
@@ -159,18 +170,25 @@ def fix_numbering_and_styles(doc):
 
     В исходном шаблоне уровень ilvl=1 (Подраздел) имел left=425, hanging=425 (т.е. отступ 0 см!),
     а ilvl=0 и ilvl=2 не имели suff='space', из-за чего LibreOffice вставлял широкий таб.
+    Задаём абзацный отступ 1,25 см (709 twips) для 1-й строки и выравнивание перенесённых строк
+    под первой буквой текста заголовка (СТП 01-2024, п. 2.1.1, п. 2.2.5, прил. Л).
     """
     num_part = getattr(doc.part, "numbering_part", None)
     if num_part is not None:
         root = num_part.element
         lvl_texts = {"0": "%1", "1": "%1.%2", "2": "%1.%2.%3"}
+        # TNR 14 pt bold: цифра ~140 dxa, точка ~70 dxa, пробел ~70 dxa
+        lvl_indents = {
+            "0": (919, 210),   # 709 + 210 ('1 ')
+            "1": (1129, 420),  # 709 + 420 ('1.1 ')
+            "2": (1339, 630),  # 709 + 630 ('1.1.1 ')
+        }
         for an in root.findall(qn("w:abstractNum")):
             if an.get(qn("w:abstractNumId")) == "10":
                 for lvl in an.findall(qn("w:lvl")):
                     ilvl = lvl.get(qn("w:ilvl"))
                     if ilvl not in lvl_texts:
                         continue
-                    # Одиночный пробел между номером и заголовком (без табуляции и двойного пробела)
                     for el in lvl.findall(qn("w:suff")):
                         lvl.remove(el)
                     suff = OxmlElement("w:suff")
@@ -181,16 +199,16 @@ def fix_numbering_and_styles(doc):
                         lvl.insert(list(lvl).index(lt), suff)
                     else:
                         lvl.append(suff)
-                    # Абзацный отступ 1,25 см (709 twips), без висячего отступа
                     pPr = lvl.find(qn("w:pPr"))
                     if pPr is None:
                         pPr = OxmlElement("w:pPr")
                         lvl.append(pPr)
                     for el in pPr.findall(qn("w:ind")):
                         pPr.remove(el)
+                    lft, hng = lvl_indents[ilvl]
                     ind = OxmlElement("w:ind")
-                    ind.set(qn("w:left"), "0")
-                    ind.set(qn("w:firstLine"), "709")
+                    ind.set(qn("w:left"), str(lft))
+                    ind.set(qn("w:hanging"), str(hng))
                     pPr.append(ind)
 
     # Приводим стиль Normal к точному СТП 01-2024: TNR 14 pt, отступ 1,25 см, интервал 1,0
@@ -211,9 +229,17 @@ def fix_numbering_and_styles(doc):
             st.font.size = Pt(14)
             st.font.bold = True
             st.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
-            st.paragraph_format.left_indent = Cm(0)
-            st.paragraph_format.first_line_indent = Cm(1.25)
             st.paragraph_format.line_spacing = 1.0
+
+    for sname in ("toc 1", "toc 2", "toc 3"):
+        if sname in doc.styles:
+            st = doc.styles[sname]
+            st.font.name = "Times New Roman"
+            st.font.size = Pt(14)
+            st.font.bold = False
+            st.paragraph_format.line_spacing = 1.0
+            st.paragraph_format.space_before = Pt(0)
+            st.paragraph_format.space_after = Pt(0)
 
     if "Центр раз" in doc.styles:
         st = doc.styles["Центр раз"]
@@ -298,24 +324,23 @@ def add_toc_field(doc, toc_entries: list[tuple[int, str, int]] | None = None):
         toc_entries = [(1, "ВВЕДЕНИЕ", 4)]
 
     for idx, (lvl, title, page) in enumerate(toc_entries):
+        font_pt = 14.0
         if lvl == 1:
             p = doc.add_paragraph(style="toc 1")
-            font_pt = 11.5
             p.paragraph_format.left_indent = Cm(0)
             p.paragraph_format.first_line_indent = Cm(0)
         elif lvl == 2:
             p = doc.add_paragraph(style="toc 2")
-            font_pt = 10.5
-            p.paragraph_format.left_indent = Cm(0.55)
+            p.paragraph_format.left_indent = Cm(0.5)
             p.paragraph_format.first_line_indent = Cm(0)
         else:
             p = doc.add_paragraph(style="toc 2")
-            font_pt = 10.0
-            p.paragraph_format.left_indent = Cm(1.1)
+            p.paragraph_format.left_indent = Cm(1.0)
             p.paragraph_format.first_line_indent = Cm(0)
-        p.paragraph_format.space_before = Pt(0.5 if lvl == 1 else 0)
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(0)
-        p.paragraph_format.line_spacing = 0.96
+        p.paragraph_format.line_spacing = 1.0
         _set_dot_tab(p, 9345)
 
         if idx == 0:
@@ -405,7 +430,7 @@ def gen_table_data(name: str) -> tuple[str, list[str], list[list[str]]]:
             for vid in sorted(D.SUBNETS_V4[b]):
                 v = D.VLAN_BY_ID[vid]
                 if vid == 99:
-                    rows.append([f"Здание {b}", f"{vid} ({v.name})", "—", "—", "Не назначается (только IPv4)"])
+                    rows.append([f"Здание {b}", f"{vid} ({v.name})", "–", "–", "Не назначается (только IPv4)"])
                 else:
                     sub = D.v6_subnet(b, vid)
                     gw = sub.replace("::/64", "::1")
@@ -419,17 +444,17 @@ def gen_table_data(name: str) -> tuple[str, list[str], list[list[str]]]:
     if name == "hosts_table":
         rows = []
         for d in D.DEVICES:
-            v4 = f"{d.v4}/{D.prefix_len(d.b, d.vlan)}" if d.v4 and d.vlan else (d.v4 or "—")
-            v6 = d.v6 or "—"
-            rows.append([d.pos, d.model, f"Зд. {d.b}", str(d.vlan or "—"), v4, v6, d.addr_mode])
+            v4 = f"{d.v4}/{D.prefix_len(d.b, d.vlan)}" if d.v4 and d.vlan else (d.v4 or "–")
+            v6 = d.v6 or "–"
+            rows.append([d.pos, d.model, f"Зд. {d.b}", str(d.vlan or "–"), v4, v6, d.addr_mode])
         for b in (1, 2):
             cnt = sum(D.MOBILE[b].values())
             rows.append([
                 f"SM{b}-1…{cnt}", "Личные смартфоны", f"Зд. {b}", "20",
-                f"DHCP ({D.SUBNETS_V4[b][20]})", f"SLAAC ({D.v6_subnet(b, 20)})", "DHCP / SLAAC",
+                f"DHCP {D.SUBNETS_V4[b][20]}", f"SLAAC {D.v6_subnet(b, 20)}", "DHCP / SLAAC",
             ])
         return (
-            "Таблица адресации узлов локальной компьютерной сети",
+            "Адресация узлов локальной компьютерной сети",
             ["Поз.", "Модель / тип", "Зд.", "VLAN", "Адрес IPv4", "Адрес IPv6", "Назначение"],
             rows,
         )
@@ -460,7 +485,7 @@ def gen_table_data(name: str) -> tuple[str, list[str], list[list[str]]]:
                 sid, f"{b}-{idx:02d}", dev,
                 _fmt_num(m["horiz"], 2), _fmt_num(m["vert"], 2), _fmt_num(m["total"], 2),
             ])
-        rows.append(["Итого", "—", f"{cc['n']} линий", "—", "—", _fmt_num(cc["exact"], 1)])
+        rows.append(["Итого", "–", f"{cc['n']} линий", "–", "–", _fmt_num(cc["exact"], 1)])
         return (
             f"Длины горизонтальных линий СКС в здании {b}",
             ["Розетка", "Порт панели", "Устройство", "Гориз., м", "Верт., м", "Итого с запасом, м"],
@@ -472,9 +497,7 @@ def gen_table_data(name: str) -> tuple[str, list[str], list[list[str]]]:
         for g in D.GROUPS:
             val = by_g.get(g, 0.0)
             rows.append([g, _fmt_num(val, 2), _fmt_num(val / total * 100, 1)])
-        rows.append(["Итого по проекту (с ОС Windows 11 Pro)", _fmt_num(total, 2), "100,0"])
-        no_os = total - 12 * 150.0
-        rows.append(["Итого по проекту (без лицензий ОС)", _fmt_num(no_os, 2), _fmt_num(no_os / total * 100, 1)])
+        rows.append(["Итого по проекту", _fmt_num(total, 2), "100,0"])
         return (
             "Сводная смета затрат на создание локальной компьютерной сети (цены РБ на 26.10.2026)",
             ["Группа оборудования и материалов", "Стоимость, BYN", "Доля, %"],
@@ -807,58 +830,90 @@ class Registry:
 # --------------------------------------------------------------------------
 # Вставка элементов в python-docx
 # --------------------------------------------------------------------------
-def add_styled_table(doc, caption: str, headers: list[str], rows: list[list[str]], font_pt=11.0):
-    cp = doc.add_paragraph()
-    cp.style = doc.styles["Normal"]
-    cp.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    cp.paragraph_format.left_indent = Cm(0)
-    cp.paragraph_format.first_line_indent = Cm(0)
-    cp.paragraph_format.space_before = Pt(14)
-    cp.paragraph_format.space_after = Pt(0)
-    cp.paragraph_format.line_spacing = 1.0
-    cp.paragraph_format.keep_with_next = True
-    r = cp.add_run(caption.rstrip("."))
-    r.font.name = "Times New Roman"
-    r.font.size = Pt(14)
-
+def _choose_table_font_pt(headers: list[str], rows: list[list[str]], font_pt: float | None) -> float:
+    """Подбирает кегль таблицы строго в пределах СТП 01-2024: 14 пт (обычные) или 12 пт (широкие)."""
+    if font_pt is not None:
+        return max(12.0, float(font_pt))
     ncols = len(headers)
-    # Автоподбор кегля для широких таблиц (допускается 10–12 пт по СТП 01-2024)
-    if ncols >= 7:
-        font_pt = min(font_pt, 10.0)
-    elif ncols >= 6:
-        font_pt = min(font_pt, 10.5)
+    if ncols <= 3:
+        return 14.0
+    if ncols == 4:
+        row_lens = [sum(len(c.strip()) for c in r) for r in rows] + [sum(len(h.strip()) for h in headers)]
+        max_word = max((len(w) for r in ([headers] + rows) for c in r for w in re.findall(r"\S+", c)), default=0)
+        if max(row_lens, default=0) <= 68 and max_word <= 18:
+            return 14.0
+        return 12.0
+    return 12.0
 
-    tbl = doc.add_table(rows=1 + len(rows), cols=ncols)
-    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-    set_table_borders(tbl, visible=True)
+
+def _set_table_borders_custom(tbl, bottom_visible=True):
+    tblPr = tbl._tbl.tblPr
+    for el in tblPr.findall(qn("w:tblBorders")):
+        tblPr.remove(el)
+    bot = '<w:bottom w:val="single" w:sz="4" w:space="0" w:color="000000"/>' if bottom_visible else '<w:bottom w:val="none"/>'
+    tblPr.append(parse_xml(
+        f'<w:tblBorders {nsdecls("w")}>'
+        '<w:top w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+        '<w:left w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+        f'{bot}'
+        '<w:right w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+        '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+        '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/>'
+        '</w:tblBorders>'
+    ))
+
+
+def _set_cell_bottom_none(cell):
+    tcPr = cell._tc.get_or_add_tcPr()
+    for el in tcPr.findall(qn("w:tcBorders")):
+        tcPr.remove(el)
+    tcPr.append(parse_xml(
+        f'<w:tcBorders {nsdecls("w")}><w:bottom w:val="none"/></w:tcBorders>'
+    ))
+
+
+def _set_cell_w(cell, cw: int):
+    tcPr = cell._tc.get_or_add_tcPr()
+    for el in tcPr.findall(qn("w:tcW")):
+        tcPr.remove(el)
+    tcW = OxmlElement("w:tcW")
+    tcW.set(qn("w:w"), str(cw))
+    tcW.set(qn("w:type"), "dxa")
+    tcPr.append(tcW)
+
+
+def add_styled_table(
+    doc,
+    tbl_num: str,
+    title: str,
+    headers: list[str],
+    rows: list[list[str]],
+    font_pt: float | None = None,
+    note: str | None = None,
+    split_at: list[int] | None = None,
+):
+    """Вставляет таблицу по СТП 01-2024 (14/12 пт, «Продолжение таблицы X.Y», строка примечания)."""
+    eff_pt = _choose_table_font_pt(headers, rows, font_pt)
+    ncols = len(headers)
+    hpad = 40 if ncols >= 6 else (54 if ncols == 5 else 65)
+    vpad_hdr = 42 if eff_pt <= 12.0 else 48
+    vpad_row = 32 if eff_pt <= 12.0 else 38
 
     # Расчёт пропорциональных ширин столбцов (ширина текстового поля = 16,5 см = 9355 dxa)
     total_dxa = 9355
-    tblPr = tbl._tbl.tblPr
-    for el in tblPr.findall(qn("w:tblW")):
-        tblPr.remove(el)
-    tw = OxmlElement("w:tblW")
-    tw.set(qn("w:w"), str(total_dxa))
-    tw.set(qn("w:type"), "dxa")
-    tblPr.append(tw)
-    for el in tblPr.findall(qn("w:tblLayout")):
-        tblPr.remove(el)
-    tl = OxmlElement("w:tblLayout")
-    tl.set(qn("w:type"), "fixed")
-    tblPr.append(tl)
-
     weights = []
     mins = []
     for j in range(ncols):
         col_texts = [headers[j]] + [r[j] for r in rows if j < len(r)]
         lens = sorted(len(t.strip()) for t in col_texts)
         p85 = lens[int(0.85 * (len(lens) - 1))] if lens else 4
-        # Учитываем самое длинное неразрывное слово в шапке (или в коротких значениях)
         hdr_words = re.findall(r"\S+", headers[j])
         min_chars = max([len(w) for w in hdr_words] + [3])
-        min_dxa = max(560, min(1550, int(min_chars * font_pt * 10.5) + 180))
+        # Не раздуваем узкие служебные столбцы (Зд., Поз., Кол., Ед., VLAN)
+        cap_min = 1280 if ncols >= 6 else (1420 if ncols == 5 else 1600)
+        min_dxa = max(500, min(cap_min, int(min_chars * eff_pt * 9.0) + 2 * hpad + 40))
         mins.append(min_dxa)
-        weights.append(max(4.0, float(p85) ** 0.78))
+        weights.append(max(3.5, float(p85) ** 0.82))
 
     if sum(mins) >= total_dxa:
         scale = total_dxa / sum(mins)
@@ -869,71 +924,144 @@ def add_styled_table(doc, caption: str, headers: list[str], rows: list[list[str]
         col_widths = [m + int(rem * (w / wsum)) for m, w in zip(mins, weights)]
     col_widths[-1] += total_dxa - sum(col_widths)
 
-    tblGrid = tbl._tbl.tblGrid
-    if tblGrid is None:
-        tblGrid = OxmlElement("w:tblGrid")
-        tbl._tbl.insert(1, tblGrid)
-    for el in list(tblGrid):
-        tblGrid.remove(el)
-    for cw in col_widths:
-        gc = OxmlElement("w:gridCol")
-        gc.set(qn("w:w"), str(cw))
-        tblGrid.append(gc)
+    # Разбиение строк на части по split_at (для «Продолжение таблицы X.Y», п. 2.6.4, рис. 2.2)
+    # Специальное значение [-1] переносит всю короткую таблицу на следующую страницу целиком
+    # (чтобы не оставлять «висячую» 1 строку на границе страницы).
+    raw_splits = list(split_at or [])
+    force_new_page = (-1 in raw_splits)
+    cuts = sorted({c for c in raw_splits if 0 < c < len(rows)})
+    bounds = [0] + cuts + [len(rows)]
+    parts = [rows[bounds[i]:bounds[i + 1]] for i in range(len(bounds) - 1)]
 
-    def _set_cell_w(cell, cw):
-        tcPr = cell._tc.get_or_add_tcPr()
-        for el in tcPr.findall(qn("w:tcW")):
-            tcPr.remove(el)
-        tcW = OxmlElement("w:tcW")
-        tcW.set(qn("w:w"), str(cw))
-        tcW.set(qn("w:type"), "dxa")
-        tcPr.append(tcW)
+    def _nbsp_short(s: str) -> str:
+        return re.sub(
+            r"\b(варианта|RAID|VLAN|здания|Зд\.)\s+(\d+)",
+            lambda m: m.group(1) + "\u00a0" + m.group(2),
+            s,
+        )
 
-    # Шапка (по СТП 01-2024 – по центру, обычное начертание)
-    set_row_props(tbl.rows[0], is_header=True, cant_split=True)
-    for j, htxt in enumerate(headers):
-        cell = tbl.rows[0].cells[j]
-        _set_cell_w(cell, col_widths[j])
-        cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        set_cell_margins(cell, top=48, bottom=48, left=65, right=65)
-        p = cell.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.first_line_indent = Cm(0)
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(0)
-        p.paragraph_format.line_spacing = 1.0
-        run = p.add_run(htxt)
-        run.bold = False
-        run.font.name = "Times New Roman"
-        run.font.size = Pt(font_pt)
+    title_fmt = _nbsp_short(title.rstrip("."))
 
-    # Данные (СТП 01-2024: пустые ячейки недопустимы – ставим прочерк «–»)
-    for i, rdata in enumerate(rows):
-        row = tbl.rows[i + 1]
-        set_row_props(row, is_header=False, cant_split=True)
-        is_total = bool(rdata and any(t.startswith(("Итого", "ИТОГО")) for t in rdata[:3]))
-        for j, raw_txt in enumerate(rdata):
-            ctxt = raw_txt.strip()
-            if not ctxt or ctxt in ("—", "-"):
-                ctxt = "–"
-            cell = row.cells[j]
+    for pi, part_rows in enumerate(parts):
+        is_first = (pi == 0)
+        is_last = (pi == len(parts) - 1)
+        has_note = is_last and bool(note)
+
+        cp = doc.add_paragraph()
+        cp.style = doc.styles["Normal"]
+        cp.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        cp.paragraph_format.left_indent = Cm(0)
+        cp.paragraph_format.first_line_indent = Cm(0)
+        cp.paragraph_format.page_break_before = (force_new_page if is_first else True)
+        cp.paragraph_format.space_before = Pt(0 if (not is_first or force_new_page) else 14)
+        cp.paragraph_format.space_after = Pt(0)
+        cp.paragraph_format.line_spacing = 1.0
+        cp.paragraph_format.keep_with_next = True
+        cap_text = f"Таблица {tbl_num} – {title_fmt}" if is_first else f"Продолжение таблицы {tbl_num}"
+        rc = cp.add_run(cap_text)
+        rc.font.name = "Times New Roman"
+        rc.font.size = Pt(14)
+
+        tbl = doc.add_table(rows=1 + len(part_rows) + (1 if has_note else 0), cols=ncols)
+        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        _set_table_borders_custom(tbl, bottom_visible=is_last)
+
+        tblPr = tbl._tbl.tblPr
+        for el in tblPr.findall(qn("w:tblW")):
+            tblPr.remove(el)
+        tw = OxmlElement("w:tblW")
+        tw.set(qn("w:w"), str(total_dxa))
+        tw.set(qn("w:type"), "dxa")
+        tblPr.append(tw)
+        for el in tblPr.findall(qn("w:tblLayout")):
+            tblPr.remove(el)
+        tl = OxmlElement("w:tblLayout")
+        tl.set(qn("w:type"), "fixed")
+        tblPr.append(tl)
+
+        tblGrid = tbl._tbl.tblGrid
+        if tblGrid is None:
+            tblGrid = OxmlElement("w:tblGrid")
+            tbl._tbl.insert(1, tblGrid)
+        for el in list(tblGrid):
+            tblGrid.remove(el)
+        for cw in col_widths:
+            gc = OxmlElement("w:gridCol")
+            gc.set(qn("w:w"), str(cw))
+            tblGrid.append(gc)
+
+        # Шапка (по СТП 01-2024 – по центру, обычное начертание)
+        set_row_props(tbl.rows[0], is_header=True, cant_split=True)
+        for j, htxt in enumerate(headers):
+            cell = tbl.rows[0].cells[j]
             _set_cell_w(cell, col_widths[j])
             cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            set_cell_margins(cell, top=38, bottom=38, left=65, right=65)
+            set_cell_margins(cell, top=vpad_hdr, bottom=vpad_hdr, left=hpad, right=hpad)
             p = cell.paragraphs[0]
-            # Короткие числа и прочерки – по центру, длинный текст – по левому краю
-            is_num = bool(re.match(r"^[\d\s,\.−–/%±-]+$", ctxt)) and len(ctxt) <= 16
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if (is_num or len(ctxt) <= 4) else WD_ALIGN_PARAGRAPH.LEFT
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.first_line_indent = Cm(0)
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(0)
             p.paragraph_format.line_spacing = 1.0
-            run = p.add_run(ctxt)
-            run.bold = is_total
+            run = p.add_run(_nbsp_short(htxt))
+            run.bold = False
             run.font.name = "Times New Roman"
-            run.font.size = Pt(font_pt)
+            run.font.size = Pt(eff_pt)
 
-    # Пустая строка (отбивка ~14 пт) после таблицы по СТП 01-2024
+        # Данные (СТП 01-2024: пустые ячейки недопустимы – ставим прочерк «–»)
+        for i, rdata in enumerate(part_rows):
+            row = tbl.rows[i + 1]
+            set_row_props(row, is_header=False, cant_split=True)
+            is_total = bool(rdata and any(t.startswith(("Итого", "ИТОГО")) for t in rdata[:3]))
+            is_bottom_open = (not is_last) and (i == len(part_rows) - 1)
+            for j, raw_txt in enumerate(rdata):
+                ctxt = raw_txt.strip()
+                if not ctxt or ctxt in ("—", "-"):
+                    ctxt = "–"
+                cell = row.cells[j]
+                _set_cell_w(cell, col_widths[j])
+                if is_bottom_open:
+                    _set_cell_bottom_none(cell)
+                cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+                set_cell_margins(cell, top=vpad_row, bottom=vpad_row, left=hpad, right=hpad)
+                p = cell.paragraphs[0]
+                is_num = bool(re.match(r"^[\d\s\u00a0,\.−–/%±-]+$", ctxt)) and len(ctxt) <= 16
+                is_code = (
+                    ctxt == "–"
+                    or bool(re.match(r"^[A-ZА-Я]{1,3}\d+[A-ZА-Я]?$", ctxt))
+                    or ctxt in ("шт.", "м", "л.", "с.", "WAN", "LAN", "PoE", "да", "нет", "бухта", "компл.")
+                )
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER if (is_num or is_code) else WD_ALIGN_PARAGRAPH.LEFT
+                p.paragraph_format.first_line_indent = Cm(0)
+                p.paragraph_format.space_before = Pt(0)
+                p.paragraph_format.space_after = Pt(0)
+                p.paragraph_format.line_spacing = 1.0
+                run = p.add_run(ctxt)
+                run.bold = is_total
+                run.font.name = "Times New Roman"
+                run.font.size = Pt(eff_pt)
+
+        # Строка примечания внутри таблицы (СТП 01-2024, п. 2.6.7, рис. 2.4)
+        if has_note and note:
+            nrow = tbl.rows[-1]
+            set_row_props(nrow, is_header=False, cant_split=True)
+            merged = nrow.cells[0]
+            for j in range(1, ncols):
+                merged = merged.merge(nrow.cells[j])
+            _set_cell_w(merged, total_dxa)
+            merged.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+            set_cell_margins(merged, top=42, bottom=42, left=65, right=65)
+            pn = merged.paragraphs[0]
+            pn.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            pn.paragraph_format.first_line_indent = Cm(0)
+            pn.paragraph_format.space_before = Pt(0)
+            pn.paragraph_format.space_after = Pt(0)
+            pn.paragraph_format.line_spacing = 1.0
+            rn = pn.add_run(f"Примечание – {note}")
+            rn.font.name = "Times New Roman"
+            rn.font.size = Pt(12.0)
+
+    # Пустая строка (отбивка ~14 пт) после последней части таблицы по СТП 01-2024
     sp = doc.add_paragraph()
     sp.paragraph_format.first_line_indent = Cm(0)
     sp.paragraph_format.space_before = Pt(0)
@@ -943,7 +1071,8 @@ def add_styled_table(doc, caption: str, headers: list[str], rows: list[list[str]
     sr.font.size = Pt(2)
 
 
-def add_equation(doc, tex: str, eq_num: str):
+def add_equation(doc, tex: str, eq_num: str, punct: str = "."):
+    """Вставляет формулу OMML с номером по правому краю и знаком препинания (СТП 01-2024, п. 2.4.7)."""
     tbl = doc.add_table(rows=1, cols=3)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     set_table_borders(tbl, visible=False)
@@ -953,7 +1082,7 @@ def add_equation(doc, tex: str, eq_num: str):
         cell = tbl.rows[0].cells[j]
         cell.width = w
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        set_cell_margins(cell, top=110, bottom=110, left=20, right=20)
+        set_cell_margins(cell, top=100, bottom=100, left=20, right=20)
         p = cell.paragraphs[0]
         p.paragraph_format.first_line_indent = Cm(0)
         p.paragraph_format.space_before = Pt(2)
@@ -961,12 +1090,14 @@ def add_equation(doc, tex: str, eq_num: str):
 
     p_mid = tbl.rows[0].cells[1].paragraphs[0]
     p_mid.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    tex_clean = tex.strip().rstrip(".,;")
+    tex_with_punct = f"{tex_clean}\\,{punct}" if punct else tex_clean
     try:
-        omml = latex_to_omml(tex)
+        omml = latex_to_omml(tex_with_punct)
         p_mid._p.append(omml)
     except Exception as e:
-        print(f"[WARN] OMML failed for {tex!r}: {e}", file=sys.stderr)
-        r = p_mid.add_run(tex)
+        print(f"[WARN] OMML failed for {tex_with_punct!r}: {e}", file=sys.stderr)
+        r = p_mid.add_run(tex_clean + punct)
         r.font.name = "Times New Roman"
         r.font.size = Pt(14)
 
@@ -1110,7 +1241,14 @@ def append_task_sheet(doc):
     sec.bottom_margin = Cm(1.5)
     clear_headers_footers(sec)
 
-    lz = docx.Document(str(TASK_DOC))
+    if TASK_DOC.exists():
+        lz = docx.Document(str(TASK_DOC))
+    else:
+        raw_lz = subprocess.check_output(
+            ["git", "show", f"HEAD:./Документы/{TASK_DOC.name}"],
+            cwd=str(ROOT),
+        )
+        lz = docx.Document(io.BytesIO(raw_lz))
     for p in lz.paragraphs:
         np = doc.add_paragraph()
         np.alignment = p.alignment
@@ -1131,22 +1269,36 @@ def append_task_sheet(doc):
 
 
 # --------------------------------------------------------------------------
-# Приложения (чертежи и листинги)
+# Приложения: пустые страницы-разделители в ПЗ (СТП 01-2024, п. 2.7.3)
+# и отдельный документ Приложения Г (ГУИР.400201.004 Д2)
 # --------------------------------------------------------------------------
-def add_appendix_heading(doc, letter: str, title: str, first_in_section=False):
+APPENDIX_LIST = [
+    (APPS["C1"], D.DOCS["C1"]["title"]),
+    (APPS["C2"], D.DOCS["C2"]["title"]),
+    (APPS["C3"], D.DOCS["C3"]["title"]),
+    (APPS["CFG"], "Листинги конфигураций сетевых устройств"),
+    (APPS["PE"], "Перечень оборудования, изделий и материалов"),
+    (APPS["D1"], "Ведомость документов"),
+]
+
+
+def add_appendix_heading(doc, letter: str, title: str, first_in_section=False, blank_separator=True):
     p = doc.add_paragraph(f"ПРИЛОЖЕНИЕ {letter}", style="Центр раз")
     set_outline_lvl(p, 0)
-    if first_in_section:
-        p.paragraph_format.page_break_before = False
+    suppress_hyphenation(p)
+    p.paragraph_format.page_break_before = not first_in_section
     p.paragraph_format.space_before = Pt(0)
     p.paragraph_format.space_after = Pt(2)
+    p.paragraph_format.line_spacing = 1.0
     p.paragraph_format.keep_with_next = True
 
     p_ob = doc.add_paragraph("(обязательное)")
     p_ob.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_ob.paragraph_format.left_indent = Cm(0)
     p_ob.paragraph_format.first_line_indent = Cm(0)
     p_ob.paragraph_format.space_before = Pt(0)
     p_ob.paragraph_format.space_after = Pt(2)
+    p_ob.paragraph_format.line_spacing = 1.0
     p_ob.paragraph_format.keep_with_next = True
     r1 = p_ob.runs[0]
     r1.font.name = "Times New Roman"
@@ -1154,10 +1306,13 @@ def add_appendix_heading(doc, letter: str, title: str, first_in_section=False):
 
     p_t = doc.add_paragraph(title)
     p_t.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    suppress_hyphenation(p_t)
+    p_t.paragraph_format.left_indent = Cm(0)
     p_t.paragraph_format.first_line_indent = Cm(0)
     p_t.paragraph_format.space_before = Pt(0)
-    p_t.paragraph_format.space_after = Pt(6)
-    p_t.paragraph_format.keep_with_next = True
+    p_t.paragraph_format.space_after = Pt(0 if blank_separator else 6)
+    p_t.paragraph_format.line_spacing = 1.0
+    p_t.paragraph_format.keep_with_next = not blank_separator
     r2 = p_t.runs[0]
     r2.bold = True
     r2.font.name = "Times New Roman"
@@ -1183,33 +1338,61 @@ def new_section(doc, landscape=False, margins_cm=(3.0, 1.5, 2.0, 2.0)):
 
 
 def append_appendices(doc):
-    # Альбомная секция для чертежей С1, С2, С3
-    new_section(doc, landscape=True, margins_cm=(2.0, 1.0, 1.2, 1.2))
+    """Вставляет все приложения А–Е как пустые страницы-разделители А4 (для вшивки оригиналов)."""
+    for letter, title in APPENDIX_LIST:
+        add_appendix_heading(doc, letter, title, first_in_section=False, blank_separator=True)
 
-    def _add_landscape_sheet(letter, title, img_paths, first=False):
-        add_appendix_heading(doc, letter, title, first_in_section=first)
-        for idx, img in enumerate(img_paths):
-            p = doc.add_paragraph()
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.first_line_indent = Cm(0)
-            p.paragraph_format.space_before = Pt(0)
-            p.paragraph_format.space_after = Pt(0)
-            if idx > 0:
-                p.paragraph_format.page_break_before = True
-            h_cm = 14.8 if idx == 0 else 16.4
-            p.add_run().add_picture(str(img), height=Cm(h_cm))
 
-    _add_landscape_sheet(APPS["C1"], D.DOCS["C1"]["title"],
-                         [DRAWINGS / f"{D.doc_id('C1').replace(' ', '_')}.png"], first=True)
-    _add_landscape_sheet(APPS["C2"], D.DOCS["C2"]["title"],
-                         [DRAWINGS / f"{D.doc_id('C2').replace(' ', '_')}.png"])
-    _add_landscape_sheet(APPS["C3"], D.DOCS["C3"]["title"],
-                         [DRAWINGS / f"{D.doc_id('C3').replace(' ', '_')}_лист1.png",
-                          DRAWINGS / f"{D.doc_id('C3').replace(' ', '_')}_лист2.png"])
+def _set_code_para_border(p):
+    pPr = p._p.get_or_add_pPr()
+    for el in pPr.findall(qn("w:pBdr")):
+        pPr.remove(el)
+    pPr.append(parse_xml(
+        f'<w:pBdr {nsdecls("w")}>'
+        '<w:left w:val="single" w:sz="10" w:space="6" w:color="777777"/>'
+        '</w:pBdr>'
+    ))
 
-    # Книжная секция для Приложения Г (Листинги конфигураций)
-    new_section(doc, landscape=False, margins_cm=(3.0, 1.5, 2.0, 2.0))
-    add_appendix_heading(doc, APPS["CFG"], "Листинги конфигураций сетевых устройств", first_in_section=True)
+
+def build_configs_doc(export_pdf: bool = True) -> int:
+    """Создаёт отдельный документ Приложения Г (ГУИР.400201.004 Д2) с листингами конфигураций."""
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    cdoc = docx.Document()
+    sec = cdoc.sections[0]
+    sec.orientation = WD_ORIENT.PORTRAIT
+    sec.page_width = Cm(21.0)
+    sec.page_height = Cm(29.7)
+    sec.left_margin = Cm(3.0)
+    sec.right_margin = Cm(1.5)
+    sec.top_margin = Cm(2.0)
+    sec.bottom_margin = Cm(2.0)
+    add_page_number_footer(sec)
+
+    normal = cdoc.styles["Normal"]
+    normal.font.name = "Times New Roman"
+    normal.font.size = Pt(14)
+    normal.paragraph_format.line_spacing = 1.0
+    normal.paragraph_format.space_before = Pt(0)
+    normal.paragraph_format.space_after = Pt(0)
+
+    for txt, is_bold, sz, sa in (
+        (f"ПРИЛОЖЕНИЕ {APPS['CFG']}", True, 14, 2),
+        ("(обязательное)", False, 14, 2),
+        ("Листинги конфигураций сетевых устройств", True, 14, 4),
+        (f"{D.PROJECT['doc_prefix']} Д2", False, 12, 10),
+    ):
+        p = cdoc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.left_indent = Cm(0)
+        p.paragraph_format.first_line_indent = Cm(0)
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(sa)
+        p.paragraph_format.line_spacing = 1.0
+        p.paragraph_format.keep_with_next = True
+        r = p.add_run(txt)
+        r.bold = is_bold
+        r.font.name = "Times New Roman"
+        r.font.size = Pt(sz)
 
     cfg_files = [
         ("Г.1 Конфигурация маршрутизатора RT1 (MikroTik hEX refresh, RouterOS 7)", CONTENT / "configs" / "RT1.rsc"),
@@ -1217,54 +1400,56 @@ def append_appendices(doc):
         ("Г.3 Конфигурация коммутатора SW1 (TP-Link TL-SG2016P)", CONTENT / "configs" / "SW1.cfg"),
         ("Г.4 Конфигурация коммутатора SW2 (TP-Link TL-SG2016P)", CONTENT / "configs" / "SW2.cfg"),
     ]
-    for title, path in cfg_files:
-        p = doc.add_paragraph(title)
-        p.paragraph_format.left_indent = Cm(0)
-        p.paragraph_format.first_line_indent = Cm(0)
-        p.paragraph_format.space_before = Pt(8)
-        p.paragraph_format.space_after = Pt(3)
-        p.paragraph_format.keep_with_next = True
-        r = p.runs[0]
-        r.bold = True
-        r.font.name = "Times New Roman"
-        r.font.size = Pt(12)
-        add_code_block(doc, path.read_text(encoding="utf-8").strip(), font_pt=7.2, line_spacing=0.92)
+    for ci, (title, path) in enumerate(cfg_files):
+        ph = cdoc.add_paragraph()
+        ph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        ph.paragraph_format.page_break_before = (ci > 0)
+        ph.paragraph_format.left_indent = Cm(0)
+        ph.paragraph_format.first_line_indent = Cm(0)
+        ph.paragraph_format.space_before = Pt(4 if ci == 0 else 0)
+        ph.paragraph_format.space_after = Pt(4)
+        ph.paragraph_format.line_spacing = 1.0
+        ph.paragraph_format.keep_with_next = True
+        rh = ph.add_run(title)
+        rh.bold = True
+        rh.font.name = "Times New Roman"
+        rh.font.size = Pt(12)
 
-    # Приложения Д (ПЭ) и Е (Д1) – книжная секция с малыми полями (рамки уже на самих листах А4!)
-    new_section(doc, landscape=False, margins_cm=(1.0, 0.8, 1.0, 1.2))
-    add_appendix_heading(doc, APPS["PE"], "Перечень оборудования, изделий и материалов", first_in_section=True)
-    for idx, pno in enumerate((1, 2)):
-        p = doc.add_paragraph()
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.first_line_indent = Cm(0)
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(0)
-        if idx > 0:
-            p.paragraph_format.page_break_before = True
-        h_cm = 23.6 if idx == 0 else 25.0
-        p.add_run().add_picture(str(DRAWINGS / f"{D.doc_id('PE').replace(' ', '_')}_лист{pno}.png"), height=Cm(h_cm))
+        for ln in path.read_text(encoding="utf-8").strip().splitlines():
+            pc = cdoc.add_paragraph()
+            pc.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            pc.paragraph_format.left_indent = Cm(0.25)
+            pc.paragraph_format.first_line_indent = Cm(0)
+            pc.paragraph_format.space_before = Pt(0)
+            pc.paragraph_format.space_after = Pt(0)
+            pc.paragraph_format.line_spacing = 0.96
+            suppress_hyphenation(pc)
+            _set_code_para_border(pc)
+            rc = pc.add_run(ln if ln else " ")
+            rc.font.name = "Courier New"
+            rc.font.size = Pt(7.8)
 
-    add_appendix_heading(doc, APPS["D1"], "Ведомость документов", first_in_section=False)
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.first_line_indent = Cm(0)
-    p.paragraph_format.space_before = Pt(0)
-    p.paragraph_format.space_after = Pt(0)
-    p.add_run().add_picture(str(DRAWINGS / f"{D.doc_id('D1').replace(' ', '_')}.png"), height=Cm(23.6))
+    cdoc.save(str(OUT_CFG_DOCX))
+    print(f"Saved standalone Appendix G DOCX: {OUT_CFG_DOCX}")
+    if export_pdf:
+        export_pdf_via_libreoffice(OUT_CFG_DOCX, OUT_CFG_PDF)
+        import pymupdf
+        n_cfg = pymupdf.open(str(OUT_CFG_PDF)).page_count
+        print(f"Standalone Appendix G PDF pages: {n_cfg}")
+        return n_cfg
+    return 0
 
 
 # --------------------------------------------------------------------------
 # Основная сборка
 # --------------------------------------------------------------------------
-def add_rich_paragraph(doc, text: str, style="Normal", first_indent_zero=False):
-    """Создаёт абзац с автоматическим форматированием одиночных подстрочных индексов (K_т, l_г,i, G_ТД)."""
-    p = doc.add_paragraph(style=style)
-    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    if first_indent_zero:
-        p.paragraph_format.first_line_indent = Cm(0)
-    pat = re.compile(r"(?<![A-Za-zА-Яа-я0-9])([A-Za-zА-Яа-я])_([A-Za-zА-Яа-я0-9,]+)")
+_SUB_PAT = re.compile(r"(?<![A-Za-zА-Яа-я0-9])([A-Za-zА-Яа-я])_([A-Za-zА-Яа-я0-9]+(?:,[A-Za-zА-Яа-я0-9]+)*)")
+
+
+def _append_rich_runs(p, text: str):
+    """Добавляет runs с автоматическим форматированием одиночных подстрочных индексов (K_т, l_г,i, P_K)."""
     pos = 0
-    for m in pat.finditer(text):
+    for m in _SUB_PAT.finditer(text):
         if m.start() > pos:
             p.add_run(text[pos:m.start()])
         p.add_run(m.group(1))
@@ -1273,19 +1458,89 @@ def add_rich_paragraph(doc, text: str, style="Normal", first_indent_zero=False):
         pos = m.end()
     if pos < len(text):
         p.add_run(text[pos:])
+
+
+def add_rich_paragraph(doc, text: str, style="Normal", first_indent_zero=False):
+    p = doc.add_paragraph(style=style)
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    if first_indent_zero:
+        p.paragraph_format.first_line_indent = Cm(0)
+    _append_rich_runs(p, text)
     return p
 
 
-def build_docx(toc_entries: list[tuple[int, str, int]] | None = None) -> tuple[Registry, list[tuple[int, str, str]]]:
-    """Собирает DOCX и возвращает (Registry, список заголовков [(lvl, toc_label, search_text)])."""
+def _split_semicolons(text: str) -> list[str]:
+    """Разбивает расшифровку «где ...» по '; ' вне круглых скобок."""
+    items: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    for ch in text:
+        if ch == "(":
+            depth += 1
+        elif ch == ")" and depth > 0:
+            depth -= 1
+        if ch == ";" and depth == 0:
+            s = "".join(buf).strip()
+            if s:
+                items.append(s)
+            buf = []
+        else:
+            buf.append(ch)
+    tail = "".join(buf).strip()
+    if tail:
+        items.append(tail)
+    return items
+
+
+def add_where_block(doc, text: str):
+    """Оформляет расшифровку символов формулы «где» в столбик (СТП 01-2024, п. 2.4.7, прил. Л)."""
+    body = text[4:].strip()  # после 'где '
+    items = _split_semicolons(body)
+    if not items:
+        add_rich_paragraph(doc, text, style="Normal", first_indent_zero=True)
+        return
+    tab_twips = 567  # 1,00 см: сразу после слова 'где ' при TNR 14 пт
+    for idx, item in enumerate(items):
+        clean = item.rstrip(".;")
+        end = ";" if idx < len(items) - 1 else "."
+        p = doc.add_paragraph(style="Normal")
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.line_spacing = 1.0
+        if idx == 0:
+            set_exact_first_line_indent(p, left_twips=tab_twips, hanging_twips=tab_twips)
+            pPr = p._p.get_or_add_pPr()
+            for el in pPr.findall(qn("w:tabs")):
+                pPr.remove(el)
+            tabs = OxmlElement("w:tabs")
+            tab = OxmlElement("w:tab")
+            tab.set(qn("w:val"), "left")
+            tab.set(qn("w:pos"), str(tab_twips))
+            tabs.append(tab)
+            pPr.append(tabs)
+            p.add_run("где")
+            rt = p.add_run()
+            rt._r.append(OxmlElement("w:tab"))
+        else:
+            set_exact_first_line_indent(p, first_line_twips=0, left_twips=tab_twips)
+        _append_rich_runs(p, clean + end)
+
+
+def build_docx(
+    toc_entries: list[tuple[int, str, int]] | None = None,
+    split_map: dict[str, list[int]] | None = None,
+) -> tuple[Registry, list[tuple[int, str, str]], list[dict]]:
+    """Собирает DOCX и возвращает (Registry, заголовки для TOC, метаданные таблиц)."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     ref_db = load_refs()
     all_blocks = [parse_md((CONTENT / fn).read_text(encoding="utf-8")) for fn in MD_FILES]
+    split_map = split_map or {}
 
     reg = Registry(ref_db)
     reg.scan(all_blocks)
 
-    # Сначала собираем список всех заголовков документа для TOC
+    # Сначала собираем список всех заголовков документа для TOC (СТП 01-2024, п. 2.2.7)
     headings: list[tuple[int, str, str]] = []
     sec = sub = pt = 0
     for blocks in all_blocks:
@@ -1307,19 +1562,11 @@ def build_docx(toc_entries: list[tuple[int, str, int]] | None = None) -> tuple[R
                 pt += 1
                 headings.append((3, f"{sec}.{sub}.{pt} {b['text']}", b["text"]))
     headings.append((1, "СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ", "СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ"))
-    app_titles = [
-        (APPS["C1"], D.DOCS["C1"]["title"]),
-        (APPS["C2"], D.DOCS["C2"]["title"]),
-        (APPS["C3"], D.DOCS["C3"]["title"]),
-        (APPS["CFG"], "Листинги конфигураций сетевых устройств"),
-        (APPS["PE"], "Перечень оборудования, изделий и материалов"),
-        (APPS["D1"], "Ведомость документов"),
-    ]
-    for let, atitle in app_titles:
-        headings.append((1, f"ПРИЛОЖЕНИЕ {let} {atitle}", f"ПРИЛОЖЕНИЕ {let}"))
+    for let, atitle in APPENDIX_LIST:
+        headings.append((1, f"Приложение {let} (обязательное) {atitle}", f"ПРИЛОЖЕНИЕ {let}"))
 
     if toc_entries is None:
-        # Черновой TOC той же длины (чтобы сразу занять реальное число страниц оглавления!)
+        # Черновой TOC той же длины (чтобы сразу занять реальные 2 страницы оглавления при 14 пт!)
         toc_entries = [(lvl, lbl, 0) for lvl, lbl, _ in headings]
 
     doc = docx.Document(str(TEMPLATE))
@@ -1327,18 +1574,20 @@ def build_docx(toc_entries: list[tuple[int, str, int]] | None = None) -> tuple[R
     prepare_title_page(doc)
     append_task_sheet(doc)
 
-    # Основная книжная секция (Содержание + Введение + Разделы 1..4 + Заключение + Источники)
+    # Основная книжная секция (Содержание + Введение + Разделы 1..4 + Заключение + Источники + Приложения А–Е)
     new_section(doc, landscape=False, margins_cm=(3.0, 1.5, 2.0, 2.0))
 
     # Содержание (без outlineLvl!)
     p_toc = doc.add_paragraph("СОДЕРЖАНИЕ", style="Центр раз")
     p_toc.paragraph_format.page_break_before = False
     p_toc.paragraph_format.space_before = Pt(0)
-    p_toc.paragraph_format.space_after = Pt(10)
+    p_toc.paragraph_format.space_after = Pt(14)
     add_toc_field(doc, toc_entries)
 
     # Текст разделов
+    table_meta: list[dict] = []
     prev_tp: str | None = None
+    h_sec = h_sub = h_pt = 0
     for fi, blocks in enumerate(all_blocks):
         for bi, b in enumerate(blocks):
             tp = b["type"]
@@ -1351,10 +1600,13 @@ def build_docx(toc_entries: list[tuple[int, str, int]] | None = None) -> tuple[R
                 p.paragraph_format.space_after = Pt(14)
                 p.paragraph_format.keep_with_next = True
             elif tp == "h1":
+                h_sec += 1
+                h_sub = h_pt = 0
                 p = doc.add_paragraph(b["text"].rstrip(".").upper(), style="Раздел")
                 set_outline_lvl(p, 0)
                 suppress_hyphenation(p)
-                set_exact_first_line_indent(p, first_line_twips=709, left_twips=0)
+                hng = 210 + (140 if h_sec >= 10 else 0)
+                set_exact_first_line_indent(p, left_twips=709 + hng, hanging_twips=hng)
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p.paragraph_format.page_break_before = True
                 p.paragraph_format.space_before = Pt(0)
@@ -1363,22 +1615,26 @@ def build_docx(toc_entries: list[tuple[int, str, int]] | None = None) -> tuple[R
                 for r in p.runs:
                     r.bold = True
             elif tp == "h2":
+                h_sub += 1
+                h_pt = 0
                 p = doc.add_paragraph(b["text"].rstrip("."), style="Подраздел")
                 set_outline_lvl(p, 1)
                 suppress_hyphenation(p)
-                set_exact_first_line_indent(p, first_line_twips=709, left_twips=0)
+                hng = 420 + (140 if h_sec >= 10 else 0) + (140 if h_sub >= 10 else 0)
+                set_exact_first_line_indent(p, left_twips=709 + hng, hanging_twips=hng)
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-                # В LibreOffice space_after + space_before не всегда схлопываются: избегаем двойного разрыва
                 p.paragraph_format.space_before = Pt(0 if prev_tp in ("h1", "table", "gen", "fig") else 14)
                 p.paragraph_format.space_after = Pt(14)
                 p.paragraph_format.keep_with_next = True
                 for r in p.runs:
                     r.bold = True
             elif tp == "h3":
+                h_pt += 1
                 p = doc.add_paragraph(b["text"].rstrip("."), style="Пункт")
                 set_outline_lvl(p, 2)
                 suppress_hyphenation(p)
-                set_exact_first_line_indent(p, first_line_twips=709, left_twips=0)
+                hng = 630 + (140 if h_sec >= 10 else 0) + (140 if h_sub >= 10 else 0) + (140 if h_pt >= 10 else 0)
+                set_exact_first_line_indent(p, left_twips=709 + hng, hanging_twips=hng)
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p.paragraph_format.space_before = Pt(0 if prev_tp in ("h2", "table", "gen", "fig") else 14)
                 p.paragraph_format.space_after = Pt(12)
@@ -1387,24 +1643,38 @@ def build_docx(toc_entries: list[tuple[int, str, int]] | None = None) -> tuple[R
                     r.bold = True
             elif tp == "para":
                 txt = reg.resolve(b["text"])
-                add_rich_paragraph(doc, txt, style="Normal", first_indent_zero=txt.startswith("где "))
+                if txt.startswith("где "):
+                    add_where_block(doc, txt)
+                else:
+                    add_rich_paragraph(doc, txt, style="Normal")
             elif tp == "list":
                 for it in b["items"]:
                     txt = "–\u00a0" + reg.resolve(it)
                     add_rich_paragraph(doc, txt, style="Normal")
             elif tp == "table":
                 num = reg.tabs[b["label"]]
-                cap = f"Таблица {num} – {reg.resolve(b['caption'])}"
+                title = reg.resolve(b["caption"])
                 headers = [reg.resolve(h) for h in b["headers"]]
                 rows = [[reg.resolve(c) for c in r] for r in b["rows"]]
-                add_styled_table(doc, cap, headers, rows)
+                add_styled_table(doc, num, title, headers, rows, split_at=split_map.get(num))
+                table_meta.append({"num": num, "nrows": len(rows), "has_note": False})
             elif tp == "gen":
                 num = reg.gen_tabs[(fi, bi)]
                 title, headers, rows = gen_table_data(b["name"])
-                add_styled_table(doc, f"Таблица {num} – {title}", headers, rows)
+                note = None
+                if b["name"] == "bom_summary":
+                    note = (
+                        "Цены приведены без учёта лицензий ОС и личных смартфонов сотрудников; "
+                        "при закупке 12 лицензий Microsoft Windows 11 Pro OEI (+1\u00a0800,00 BYN) "
+                        "итог составит 31\u00a0605,94 BYN."
+                    )
+                add_styled_table(doc, num, title, headers, rows, note=note, split_at=split_map.get(num))
+                table_meta.append({"num": num, "nrows": len(rows), "has_note": bool(note)})
             elif tp == "eq":
                 num = reg.eqs[b["label"]]
-                add_equation(doc, b["tex"], num)
+                nxt = blocks[bi + 1] if bi + 1 < len(blocks) else None
+                has_where = bool(nxt and nxt["type"] == "para" and nxt["text"].lstrip().startswith("где "))
+                add_equation(doc, b["tex"], num, punct="," if has_where else ".")
             elif tp == "fig":
                 num = reg.figs[b["label"]]
                 img = (CONTENT / b["path"]).resolve()
@@ -1423,6 +1693,11 @@ def build_docx(toc_entries: list[tuple[int, str, int]] | None = None) -> tuple[R
     p_ref.paragraph_format.keep_with_next = True
     for idx, key in enumerate(reg.cite_order, start=1):
         desc = ref_db.get(key, f"[НЕТ ОПИСАНИЯ ДЛЯ @{key}]")
+        desc = re.sub(
+            r"(\d+)\s+([cpс]\.)",
+            lambda m: m.group(1) + "\u00a0" + m.group(2),
+            desc,
+        )
         p = doc.add_paragraph(f"[{idx}]\u00a0{desc}", style="Normal")
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         p.paragraph_format.left_indent = Cm(0)
@@ -1431,7 +1706,7 @@ def build_docx(toc_entries: list[tuple[int, str, int]] | None = None) -> tuple[R
         p.paragraph_format.space_after = Pt(0)
         p.paragraph_format.line_spacing = 1.0
 
-    # Приложения
+    # Приложения (пустые листы-разделители А–Е)
     append_appendices(doc)
 
     doc.save(str(OUT_DOCX))
@@ -1441,7 +1716,7 @@ def build_docx(toc_entries: list[tuple[int, str, int]] | None = None) -> tuple[R
         print("MISSING REFS:", sorted(reg.missing_refs), file=sys.stderr)
     if reg.missing_labels:
         print("MISSING LABELS:", sorted(reg.missing_labels), file=sys.stderr)
-    return reg, headings
+    return reg, headings, table_meta
 
 
 def export_pdf_via_libreoffice(docx_path: Path, pdf_path: Path):
@@ -1457,23 +1732,26 @@ def export_pdf_via_libreoffice(docx_path: Path, pdf_path: Path):
     print(f"Exported PDF via LibreOffice: {pdf_path}")
 
 
+def _find_intro_page_idx(pages_txt: list[str]) -> int:
+    """Возвращает 0-based индекс страницы, на которой начинается реальный раздел ВВЕДЕНИЕ."""
+    toc_idx = 0
+    for i, txt in enumerate(pages_txt):
+        if "СОДЕРЖАНИЕ" in txt:
+            toc_idx = i
+            break
+    for i in range(toc_idx + 1, min(len(pages_txt), toc_idx + 6)):
+        t = pages_txt[i]
+        if "ВВЕДЕНИЕ" in t and "СОДЕРЖАНИЕ" not in t and "ОБЗОР ЛИТЕРАТУРЫ" not in t and "...." not in t:
+            return i
+    return toc_idx + 1
+
+
 def extract_toc_pages(pdf_path: Path, headings: list[tuple[int, str, str]]) -> tuple[list[tuple[int, str, int]], int]:
     """Находит реальные номера страниц (1-based) для всех заголовков в PDF после блока СОДЕРЖАНИЕ."""
     import pymupdf
     pdf = pymupdf.open(str(pdf_path))
     pages_txt = [re.sub(r"\s+", " ", p.get_text()) for p in pdf]
-
-    # Находим первую страницу, на которой стоит настоящий раздел ВВЕДЕНИЕ (после СОДЕРЖАНИЕ)
-    start_idx = 0
-    for i, txt in enumerate(pages_txt):
-        if "СОДЕРЖАНИЕ" in txt:
-            start_idx = i + 1
-            break
-    # Пропускаем 2-ю страницу оглавления, если она есть (на странице ВВЕДЕНИЕ есть слово "Целью" или "ВВЕДЕНИЕ" без точек)
-    for i in range(start_idx, min(len(pages_txt), start_idx + 4)):
-        if "ВВЕДЕНИЕ" in pages_txt[i] and "СОДЕРЖАНИЕ" not in pages_txt[i] and "ОБЗОР ЛИТЕРАТУРЫ" not in pages_txt[i]:
-            start_idx = i
-            break
+    start_idx = _find_intro_page_idx(pages_txt)
 
     toc_entries: list[tuple[int, str, int]] = []
     cur = start_idx
@@ -1486,7 +1764,6 @@ def extract_toc_pages(pdf_path: Path, headings: list[tuple[int, str, str]]) -> t
                 cur = pno
                 break
         if found is None:
-            # fallback: без учёта регистра
             low_key = norm_key.lower()
             for pno in range(cur, len(pages_txt)):
                 if low_key in pages_txt[pno].lower():
@@ -1500,21 +1777,176 @@ def extract_toc_pages(pdf_path: Path, headings: list[tuple[int, str, str]]) -> t
     return toc_entries, pdf.page_count
 
 
-if __name__ == "__main__":
-    reg, headings = build_docx()
-    if "--pdf" in sys.argv:
-        export_fn = export_pdf_via_libreoffice
-        export_fn(OUT_DOCX, OUT_PDF)
-        toc_entries, n_pages = extract_toc_pages(OUT_PDF, headings)
-        print(f"Pass 1 PDF pages: {n_pages}")
-        if "--sync-d1" in sys.argv:
-            # Итеративно синхронизируем оглавление и Д1 до стабилизации числа страниц
-            for it in range(2):
-                subprocess.run([sys.executable, str(HERE / "drawings" / "pe_d1.py"), str(n_pages)], check=True)
-                reg, headings = build_docx(toc_entries=toc_entries)
-                export_fn(OUT_DOCX, OUT_PDF)
-                new_toc, new_pages = extract_toc_pages(OUT_PDF, headings)
-                print(f"Pass {it + 2} PDF pages: {new_pages}")
-                if new_pages == n_pages and new_toc == toc_entries:
+def detect_table_splits(
+    pdf_path: Path,
+    table_meta: list[dict],
+    prev_splits: dict[str, list[int]] | None = None,
+) -> dict[str, list[int]]:
+    """Находит таблицы, разорванные LibreOffice по границе страницы, и возвращает индексы строк разрыва."""
+    import pymupdf
+    prev_splits = {k: list(v) for k, v in (prev_splits or {}).items()}
+    pdf = pymupdf.open(str(pdf_path))
+    pages_txt = [re.sub(r"\s+", " ", p.get_text()) for p in pdf]
+    start_idx = _find_intro_page_idx(pages_txt)
+
+    # Кешируем найденные grid-таблицы постранично (сортировка сверху вниз по y0)
+    page_tables_cache: dict[int, list] = {}
+
+    def _grid_tables(pidx: int):
+        if pidx not in page_tables_cache:
+            tf = pdf[pidx].find_tables(strategy="lines_strict")
+            tbls = sorted(
+                [t for t in tf.tables if t.col_count >= 2 and t.row_count >= 2],
+                key=lambda t: t.bbox[1],
+            )
+            page_tables_cache[pidx] = tbls
+        return page_tables_cache[pidx]
+
+    def _find_caption_rect(pidx: int, pattern: str):
+        hits = pdf[pidx].search_for(pattern)
+        if hits:
+            return sorted(hits, key=lambda r: r.y0)[0]
+        return None
+
+    new_splits: dict[str, list[int]] = {}
+    search_from = start_idx
+
+    for tm in table_meta:
+        num = tm["num"]
+        nrows = tm["nrows"]
+        has_note = tm["has_note"]
+        expected_total = nrows + (1 if has_note else 0)
+        existing = prev_splits.get(num, [])
+        had_force = (-1 in existing)
+        old_cuts = sorted({c for c in existing if 0 < c < nrows})
+
+        # Находим страницу с заголовком «Таблица X.Y –»
+        p0 = None
+        cap_rect = None
+        for pidx in range(search_from, pdf.page_count):
+            for dash in ("–", "-"):
+                r = _find_caption_rect(pidx, f"Таблица {num} {dash}")
+                if r is not None:
+                    p0 = pidx
+                    cap_rect = r
                     break
-                toc_entries, n_pages = new_toc, new_pages
+            if p0 is not None:
+                break
+        if p0 is None:
+            if existing:
+                new_splits[num] = existing
+            continue
+        search_from = p0
+
+        bounds = [0] + old_cuts + [nrows]
+        updated_cuts: list[int] = []
+        force_whole = had_force
+        resplit_from_here = False
+
+        cur_page = p0
+        for pi in range(len(bounds) - 1):
+            part_start = bounds[pi]
+            part_end = bounds[pi + 1]
+            part_data_n = part_end - part_start
+            part_is_last = (pi == len(bounds) - 2)
+            part_expect = part_data_n + (1 if (part_is_last and has_note) else 0)
+
+            if pi == 0:
+                ref_y = cap_rect.y1 - 2
+            else:
+                found_cont = None
+                cont_rect = None
+                for pidx in range(cur_page, min(pdf.page_count, cur_page + 4)):
+                    cr = _find_caption_rect(pidx, f"Продолжение таблицы {num}")
+                    if cr is not None:
+                        found_cont = pidx
+                        cont_rect = cr
+                        break
+                if found_cont is None:
+                    break
+                cur_page = found_cont
+                ref_y = cont_rect.y1 - 2
+
+            below = [t for t in _grid_tables(cur_page) if t.bbox[1] >= ref_y - 4]
+            if not below:
+                if pi > 0:
+                    updated_cuts.append(part_start)
+                continue
+            t0 = below[0]
+            data_on_first = max(0, t0.row_count - 1)  # минус строка шапки
+
+            if pi > 0:
+                updated_cuts.append(part_start)
+
+            if data_on_first >= part_expect:
+                cur_page += 1
+                continue
+
+            # Часть таблицы сама разорвалась по границе страницы.
+            # Отбрасываем устаревшие последующие разрезы, чтобы не плодить 1-строчные фрагменты!
+            if pi == 0 and data_on_first <= 1 and nrows <= 10 and not had_force:
+                force_whole = True
+                updated_cuts = []
+                resplit_from_here = True
+                break
+
+            cut_pos = part_start + data_on_first
+            if data_on_first >= part_data_n and part_is_last and has_note:
+                cut_pos = part_start + max(1, part_data_n - 1)
+            elif 0 < nrows - cut_pos == 1 and cut_pos >= 3:
+                # Избегаем 1 одиночной строки на странице продолжения
+                cut_pos -= 1
+            elif pi == 0 and cut_pos == 1 and nrows <= 12 and not had_force:
+                force_whole = True
+                updated_cuts = []
+                resplit_from_here = True
+                break
+
+            if 0 < cut_pos < nrows:
+                updated_cuts.append(cut_pos)
+            resplit_from_here = True
+            break
+
+        # Если таблица не переразбивалась, проверяем, не осталась ли висячая 1 строка
+        if not resplit_from_here and updated_cuts:
+            clean_tmp = sorted({c for c in updated_cuts if 0 < c < nrows})
+            if clean_tmp and nrows - clean_tmp[-1] == 1 and (clean_tmp[-1] - (clean_tmp[-2] if len(clean_tmp) > 1 else 0)) >= 3:
+                clean_tmp[-1] -= 1
+            updated_cuts = clean_tmp
+
+        clean_cuts = sorted({c for c in updated_cuts if 0 < c < nrows})
+        if force_whole:
+            new_splits[num] = [-1] + clean_cuts
+        elif clean_cuts:
+            new_splits[num] = clean_cuts
+
+    return new_splits
+
+
+if __name__ == "__main__":
+    do_pdf = "--pdf" in sys.argv
+    do_sync = "--sync-d1" in sys.argv
+    cfg_pages = build_configs_doc(export_pdf=do_pdf) if (do_pdf or "--configs" in sys.argv) else 0
+
+    reg, headings, table_meta = build_docx()
+    if do_pdf:
+        export_pdf_via_libreoffice(OUT_DOCX, OUT_PDF)
+        toc_entries, n_pages = extract_toc_pages(OUT_PDF, headings)
+        split_map = detect_table_splits(OUT_PDF, table_meta)
+        print(f"Pass 1 PDF pages: {n_pages}, detected table splits: {split_map}")
+        if do_sync:
+            # Итеративно стабилизируем разрывы таблиц («Продолжение таблицы») и номера страниц TOC
+            for it in range(7):
+                reg, headings, table_meta = build_docx(toc_entries=toc_entries, split_map=split_map)
+                export_pdf_via_libreoffice(OUT_DOCX, OUT_PDF)
+                new_toc, new_pages = extract_toc_pages(OUT_PDF, headings)
+                new_splits = detect_table_splits(OUT_PDF, table_meta, prev_splits=split_map)
+                print(f"Pass {it + 2} PDF pages: {new_pages}, splits: {new_splits}")
+                if new_pages == n_pages and new_toc == toc_entries and new_splits == split_map:
+                    break
+                toc_entries, n_pages, split_map = new_toc, new_pages, new_splits
+            # Синхронизируем Ведомость документов (Д1) с итоговыми объёмами ПЗ и Д2
+            subprocess.run(
+                [sys.executable, str(HERE / "drawings" / "pe_d1.py"), str(n_pages), str(cfg_pages)],
+                check=True,
+            )

@@ -630,29 +630,31 @@ def fig_4_4_wifi_heatmap():
 # ------------------------------------------------------------------ 4.5: Структура сметы
 def fig_4_5_budget():
     by_g, total = D.bom_totals()
-    # Разделим оконечное на АРМ, ОС, принтеры, NAS+диски для наглядности
+    # Разделим оконечное на АРМ, принтеры, NAS+диски для наглядности (без ОС – как в типовых КП)
     items = [
         ("АРМ (12 ПК + мон. + кл./м.)", 12 * (1317.99 + 277.70 + 68.49), C_NAVY),
         ("Принтеры (2 шт.)", 2 * 1370.00, C_BLUE),
-        ("Файловый сервер + 2 HDD", 757.00 + 2 * 730.18, C_TEAL),
         ("Активное сетевое (RT/SW/AP)", by_g[D.GROUPS[0]], C_GREEN),
+        ("Файловый сервер + 2 HDD", 757.00 + 2 * 730.18, C_TEAL),
         ("Кабель, короба, шкафы, СКС", by_g[D.GROUPS[3]] + by_g[D.GROUPS[4]], C_AMBER),
-        ("ОС Windows 11 Pro (12 лиц.)", 12 * 150.0, "#6B7280"),
         ("Электропитание (ИБП + PDU)", by_g[D.GROUPS[2]], C_RED),
     ]
     labels = [x[0] for x in items][::-1]
     vals = [x[1] for x in items][::-1]
     cols = [x[2] for x in items][::-1]
 
-    fig, ax = plt.subplots(figsize=(8.2, 3.6))
-    bars = ax.barh(labels, vals, color=cols, height=0.62)
+    fig, ax = plt.subplots(figsize=(8.2, 3.3))
+    bars = ax.barh(labels, vals, color=cols, height=0.60)
     for bar, v in zip(bars, vals):
         pct = v / total * 100
         ax.text(v + 300, bar.get_y() + bar.get_height() / 2,
                 f"{v:,.2f} BYN ({pct:.1f} %)".replace(",", " ").replace(".", ","),
                 va="center", fontsize=8.0)
-    ax.set_xlim(0, 26500)
-    ax.set_xlabel("Стоимость, BYN (итого 31 605,94 BYN с ОС; 29 805,94 BYN без ОС)", fontsize=8.5)
+    ax.set_xlim(0, 26800)
+    ax.set_xlabel(
+        f"Стоимость, BYN (итого {total:,.2f} BYN без учёта ОС)".replace(",", " ").replace(".", ","),
+        fontsize=8.5,
+    )
     ax.grid(axis="x", ls="--", alpha=0.45)
     ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
     _save(fig, "fig_4_5_budget.png")

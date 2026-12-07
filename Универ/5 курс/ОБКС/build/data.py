@@ -586,8 +586,6 @@ def bom() -> list[Item]:
         Item(GROUPS[1], "", "Монитор LG 24U411A-B 23,8\"", 12, "шт.", 277.70, "LG, Корея", "catalog.onliner.by"),
         Item(GROUPS[1], "", "Комплект клавиатура и мышь Logitech MK120", 12, "шт.", 68.49, "Logitech, Швейцария",
              "catalog.onliner.by"),
-        Item(GROUPS[1], "", "ОС Microsoft Windows 11 Pro OEI (FQC-10547)", 12, "шт.", 150.00, "Microsoft, США",
-             "catalog.onliner.by (медиана)", in_pe=False),
         Item(GROUPS[1], "PR1, PR2", f"Принтер цветной лазерный {PRINTER_MODEL}", 2, "шт.", 1370.00,
              "Pantum, Китай", "shop.by"),
         Item(GROUPS[1], "FS1", f"Сетевое хранилище {NAS_MODEL}", 1, "шт.", 757.00, "Synology, Тайвань", "shop.by"),

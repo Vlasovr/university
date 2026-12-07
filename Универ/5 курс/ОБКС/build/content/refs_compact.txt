@@ -22,12 +22,12 @@
 @gost53246 | ГОСТ Р 53246-2025. Информационные технологии. Системы кабельные структурированные. Проектирование основных узлов системы. – М. : Российский институт стандартизации, 2025.
 @tkp339 | ТКП 339-2022 (33240). Электроустановки на напряжение до 750 кВ. Линии электропередачи воздушные и токопроводы, устройства распределительные и трансформаторные подстанции. – Минск : Минэнерго, 2022.
 @sn40401 | СН 4.04.01-2019. Системы электрооборудования жилых и общественных зданий. – Минск : Минстройархитектуры, 2020.
-@mikrotik_hex_refresh | MikroTik hEX refresh (E50UG) и документация RouterOS v7 [Электронный ресурс]. – Режим доступа: https://mikrotik.com/product/hex_2024. – Дата доступа: 26.10.2026.
-@tplink_sg2016p | TP-Link TL-SG2016P Omada Smart Switch и JetStream CLI Reference Guide [Электронный ресурс]. – Режим доступа: https://www.tp-link.com/en/business-networking/omada-sdn-switch/tl-sg2016p/. – Дата доступа: 26.10.2026.
-@tplink_eap613 | TP-Link EAP613 AX1800 Ceiling Mount Wi-Fi 6 Access Point [Электронный ресурс]. – Режим доступа: https://www.tp-link.com/en/business-networking/omada-sdn-access-point/eap613/. – Дата доступа: 26.10.2026.
-@synology_ds223j | Synology DiskStation DS223j : характеристики и документация DSM [Электронный ресурс]. – Режим доступа: https://www.synology.com/en-global/products/DS223j. – Дата доступа: 26.10.2026.
-@pantum_cp1100dn | Цветной лазерный принтер Pantum CP1100DN [Электронный ресурс]. – Режим доступа: https://www.pantum.ru/products/laser-devices/cvetnoj-printer-cp1100dn/. – Дата доступа: 26.10.2026.
-@bt_internet | Тарифы РУП «Белтелеком» на услуги доступа к сети Интернет и VPN для юридических лиц [Электронный ресурс]. – Режим доступа: https://beltelecom.by/business/internet. – Дата доступа: 26.10.2026.
-@mpt_rch | Порядок использования радиочастотного спектра и регистрации РЭС (БелГИЭ) [Электронный ресурс]. – Режим доступа: https://belgie.by/. – Дата доступа: 26.10.2026.
-@onliner_cat | Каталог Onliner : сетевое, серверное, компьютерное оборудование и СКС в Республике Беларусь [Электронный ресурс]. – Режим доступа: https://catalog.onliner.by/. – Дата доступа: 26.10.2026.
-@shopby_cat | Торговый портал Shop.by : цены на сетевое оборудование и периферию в Республике Беларусь [Электронный ресурс]. – Режим доступа: https://shop.by/. – Дата доступа: 26.10.2026.
+@mikrotik_hex_refresh | MikroTik hEX refresh (E50UG) и документация RouterOS v7 [Электронный ресурс]. – Режим доступа : https://mikrotik.com/product/hex_2024. – Дата доступа : 26.10.2026.
+@tplink_sg2016p | TP-Link TL-SG2016P Omada Smart Switch и JetStream CLI Reference Guide [Электронный ресурс]. – Режим доступа : https://www.tp-link.com/en/business-networking/omada-sdn-switch/tl-sg2016p/. – Дата доступа : 26.10.2026.
+@tplink_eap613 | TP-Link EAP613 AX1800 Ceiling Mount Wi-Fi 6 Access Point [Электронный ресурс]. – Режим доступа : https://www.tp-link.com/en/business-networking/omada-sdn-access-point/eap613/. – Дата доступа : 26.10.2026.
+@synology_ds223j | Synology DiskStation DS223j : характеристики и документация DSM [Электронный ресурс]. – Режим доступа : https://www.synology.com/en-global/products/DS223j. – Дата доступа : 26.10.2026.
+@pantum_cp1100dn | Цветной лазерный принтер Pantum CP1100DN [Электронный ресурс]. – Режим доступа : https://www.pantum.ru/products/laser-devices/cvetnoj-printer-cp1100dn/. – Дата доступа : 26.10.2026.
+@bt_internet | Тарифы РУП «Белтелеком» на услуги доступа к сети Интернет и VPN для юридических лиц [Электронный ресурс]. – Режим доступа : https://beltelecom.by/business/internet. – Дата доступа : 26.10.2026.
+@mpt_rch | Порядок использования радиочастотного спектра и регистрации РЭС (БелГИЭ) [Электронный ресурс]. – Режим доступа : https://belgie.by/. – Дата доступа : 26.10.2026.
+@onliner_cat | Каталог Onliner : сетевое, серверное, компьютерное оборудование и СКС в Республике Беларусь [Электронный ресурс]. – Режим доступа : https://catalog.onliner.by/. – Дата доступа : 26.10.2026.
+@shopby_cat | Торговый портал Shop.by : цены на сетевое оборудование и периферию в Республике Беларусь [Электронный ресурс]. – Режим доступа : https://shop.by/. – Дата доступа : 26.10.2026.
