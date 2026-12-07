@@ -303,12 +303,30 @@ def check_outputs():
     if orphan_conts:
         errors.append(f"Однострочные продолжения таблиц: {orphan_conts}")
 
-    # Проверка синхронизации Ведомости документов Д1 с ПЗ и Д2
+    # Проверка печатной нумерации: титульник и Лист задания без номеров, СОДЕРЖАНИЕ начинается с «2»
+    toc_idx0 = (toc_start or 4) - 1
+    page_offset = (toc_idx0 + 1) - 2
+    numbered_pages = pdf.page_count - page_offset
+
+    def _footer_num(pg) -> str:
+        r = pymupdf.Rect(pg.rect.width * 0.7, pg.rect.height - 55, pg.rect.width, pg.rect.height)
+        return re.sub(r"\s+", "", pg.get_text(clip=r))
+
+    for pre_i in range(toc_idx0):
+        fn_txt = _footer_num(pdf[pre_i])
+        if re.fullmatch(r"\d+", fn_txt):
+            errors.append(f"На ненумеруемой стр. PDF {pre_i + 1} напечатан номер: {fn_txt!r}")
+    for check_i, exp_num in ((toc_idx0, "2"), (toc_idx0 + 1, "3"), (intro_page - 1, str(intro_page - page_offset)), (pdf.page_count - 1, str(numbered_pages))):
+        got_num = _footer_num(pdf[check_i])
+        if got_num != exp_num:
+            errors.append(f"Неверный номер в колонтитуле физ. стр. {check_i + 1}: получено {got_num!r}, ожидалось {exp_num!r}")
+
+    # Проверка синхронизации Ведомости документов Д1 с ПЗ (печатное число стр.) и Д2
     d1_pdf_path = DRAWINGS / f"{D.doc_id('D1').replace(' ', '_')}.pdf"
     if d1_pdf_path.exists():
         d1_txt = re.sub(r"\s+", " ", "\n".join(p.get_text() for p in pymupdf.open(str(d1_pdf_path))))
-        if f"{pdf.page_count} с." not in d1_txt:
-            errors.append(f"В Д1 не найдено актуальное число страниц ПЗ: «{pdf.page_count} с.»")
+        if f"{numbered_pages} с." not in d1_txt:
+            errors.append(f"В Д1 не найдено актуальное число страниц ПЗ: «{numbered_pages} с.»")
         if f"{cfg_pdf.page_count} с." not in d1_txt:
             errors.append(f"В Д1 не найдено актуальное число страниц Д2: «{cfg_pdf.page_count} с.»")
         if "ГУИР.400201.004 Д2" not in d1_txt:
@@ -316,6 +334,7 @@ def check_outputs():
 
     info = {
         "pdf_pages": pdf.page_count,
+        "numbered_pages": numbered_pages,
         "cfg_pages": cfg_pdf.page_count,
         "chars": len(full_txt),
         "toc_start": toc_start,
@@ -323,7 +342,7 @@ def check_outputs():
         "intro_page": intro_page,
         "bib_start": bib_start,
         "bib_pages": bib_pages,
-        "app_pages": app_pages,
+        "app_pages": {k: v - page_offset for k, v in app_pages.items()},
         "cont_tables": cont_hits,
     }
     return errors, info
@@ -336,10 +355,10 @@ if __name__ == "__main__":
     print(f"Cited refs: {len(reg.cite_order)}, tables: {len(reg.tabs)}, eqs: {len(reg.eqs)}, figs: {len(reg.figs)}")
     if info:
         print(
-            f"PDF pages: {info['pdf_pages']} (text Введение–Заключение: {(info['bib_start'] or 1) - (info['intro_page'] or 1)} p., "
+            f"PDF sheets: {info['pdf_pages']} (numbered: {info['numbered_pages']} с., text Введение–Заключение: {(info['bib_start'] or 1) - (info['intro_page'] or 1)} p., "
             f"Д2 configs: {info['cfg_pages']} p.), "
-            f"chars: {info['chars']}, TOC: p.{info['toc_start']} ({info['toc_span']} p.) -> Intro p.{info['intro_page']}, "
-            f"Bib: {info['bib_pages']} p. (from p.{info['bib_start']})"
+            f"chars: {info['chars']}, TOC: start #2 ({info['toc_span']} p.) -> Intro #{info['intro_page'] - ((info['toc_start'] or 4) - 2)}, "
+            f"Bib: {info['bib_pages']} p. (from #{info['bib_start'] - ((info['toc_start'] or 4) - 2)})"
         )
         print(f"Appendices: {info['app_pages']}")
         print(f"Продолжение таблицы ({len(info['cont_tables'])}): {info['cont_tables']}")

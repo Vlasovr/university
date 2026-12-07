@@ -1345,7 +1345,7 @@ def add_appendix_heading(doc, letter: str, title: str, first_in_section=False, b
     r2.font.size = Pt(14)
 
 
-def new_section(doc, landscape=False, margins_cm=(3.0, 1.5, 2.0, 2.0)):
+def new_section(doc, landscape=False, margins_cm=(3.0, 1.5, 2.0, 2.0), page_start: int | None = None):
     sec = doc.add_section(WD_SECTION.NEW_PAGE)
     if landscape:
         sec.orientation = WD_ORIENT.LANDSCAPE
@@ -1359,6 +1359,18 @@ def new_section(doc, landscape=False, margins_cm=(3.0, 1.5, 2.0, 2.0)):
     sec.right_margin = Cm(margins_cm[1])
     sec.top_margin = Cm(margins_cm[2])
     sec.bottom_margin = Cm(margins_cm[3])
+    if page_start is not None:
+        sectPr = sec._sectPr
+        for el in sectPr.findall(qn("w:pgNumType")):
+            sectPr.remove(el)
+        pgnt = OxmlElement("w:pgNumType")
+        pgnt.set(qn("w:start"), str(page_start))
+        # Вставляем после pgMar по схеме OOXML (совместимо с Word и LibreOffice)
+        pgmar = sectPr.find(qn("w:pgMar"))
+        if pgmar is not None:
+            sectPr.insert(list(sectPr).index(pgmar) + 1, pgnt)
+        else:
+            sectPr.append(pgnt)
     add_page_number_footer(sec)
     return sec
 
@@ -1601,8 +1613,8 @@ def build_docx(
     prepare_title_page(doc)
     append_task_sheet(doc)
 
-    # Основная книжная секция (Содержание + Введение + Разделы 1..4 + Заключение + Источники + Приложения А–Е)
-    new_section(doc, landscape=False, margins_cm=(3.0, 1.5, 2.0, 2.0))
+    # Основная книжная секция (нумерация начинается со стр. 2 на СОДЕРЖАНИИ; титульник = 1 без номера, ЛЗ без нумерации)
+    new_section(doc, landscape=False, margins_cm=(3.0, 1.5, 2.0, 2.0), page_start=2)
 
     # Содержание (без outlineLvl!)
     p_toc = doc.add_paragraph("СОДЕРЖАНИЕ", style="Центр раз")
@@ -1780,11 +1792,22 @@ def _find_intro_page_idx(pages_txt: list[str]) -> int:
     return toc_idx + 1
 
 
-def extract_toc_pages(pdf_path: Path, headings: list[tuple[int, str, str]]) -> tuple[list[tuple[int, str, int]], int]:
-    """Находит реальные номера страниц (1-based) для всех заголовков в PDF после блока СОДЕРЖАНИЕ."""
+def extract_toc_pages(
+    pdf_path: Path,
+    headings: list[tuple[int, str, str]],
+    toc_start_num: int = 2,
+) -> tuple[list[tuple[int, str, int]], int]:
+    """Находит отображаемые номера страниц для всех заголовков в PDF после блока СОДЕРЖАНИЕ.
+
+    СОДЕРЖАНИЕ начинается с номера toc_start_num (2); ненумерованные страницы Листа задания
+    между титульным листом (1) и СОДЕРЖАНИЕМ в счёт номеров страниц не входят.
+    Возвращает (список записей TOC, последний отображаемый номер страницы ПЗ).
+    """
     import pymupdf
     pdf = pymupdf.open(str(pdf_path))
     pages_txt = [re.sub(r"\s+", " ", p.get_text()) for p in pdf]
+    toc_idx = next((i for i, t in enumerate(pages_txt) if "СОДЕРЖАНИЕ" in t), 1)
+    offset = (toc_idx + 1) - toc_start_num  # напр., физ. стр. 4 -> печатный номер 2 (offset=2)
     start_idx = _find_intro_page_idx(pages_txt)
 
     toc_entries: list[tuple[int, str, int]] = []
@@ -1794,21 +1817,21 @@ def extract_toc_pages(pdf_path: Path, headings: list[tuple[int, str, str]]) -> t
         found = None
         for pno in range(cur, len(pages_txt)):
             if norm_key in pages_txt[pno]:
-                found = pno + 1
+                found = (pno + 1) - offset
                 cur = pno
                 break
         if found is None:
             low_key = norm_key.lower()
             for pno in range(cur, len(pages_txt)):
                 if low_key in pages_txt[pno].lower():
-                    found = pno + 1
+                    found = (pno + 1) - offset
                     cur = pno
                     break
         if found is None:
             print(f"[WARN] TOC heading not found in PDF: {lbl!r}", file=sys.stderr)
-            found = cur + 1
+            found = (cur + 1) - offset
         toc_entries.append((lvl, lbl, found))
-    return toc_entries, pdf.page_count
+    return toc_entries, pdf.page_count - offset
 
 
 def detect_table_splits(
