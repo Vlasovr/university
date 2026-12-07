@@ -260,6 +260,22 @@ def check_outputs():
     if cfg_blank:
         errors.append(f"Обнаружены пустые страницы в PDF Приложения Г (Д2): {cfg_blank}")
 
+    # Проверка оформления Д2: Courier New 12 пт и отсутствие левой вертикальной полосы (w:pBdr)
+    cdoc = docx.Document(str(OUT_CFG_DOCX))
+    cfg_bad_pt = []
+    cfg_borders = 0
+    for cp in cdoc.paragraphs:
+        if cp._p.xpath(".//*[local-name()='pBdr']"):
+            cfg_borders += 1
+        for cr in cp.runs:
+            if cr.font.name == "Courier New" and cr.text.strip():
+                if cr.font.size is None or abs(cr.font.size.pt - 12.0) > 0.1:
+                    cfg_bad_pt.append((cr.font.size.pt if cr.font.size else None, cr.text[:20]))
+    if cfg_borders:
+        errors.append(f"В Д2 найдены вертикальные/абзацные рамки pBdr ({cfg_borders} шт.)")
+    if cfg_bad_pt:
+        errors.append(f"В Д2 найден кегль Courier New != 12 пт: {cfg_bad_pt[:5]}")
+
     # Проверка объёма СОДЕРЖАНИЯ (1–2 стр. при кегле 14 пт)
     pages_norm = [re.sub(r"\s+", " ", p.get_text()) for p in pdf]
     toc_start = next((i + 1 for i, t in enumerate(pages_norm[:6]) if "СОДЕРЖАНИЕ" in t), None)
@@ -417,6 +433,46 @@ def check_outputs():
             errors.append(f"В Д1 не найдено актуальное число страниц Д2: «{cfg_pdf.page_count} с.»")
         if "ГУИР.400201.004 Д2" not in d1_txt:
             errors.append("В Д1 отсутствует запись «ГУИР.400201.004 Д2»")
+
+    # Проверка центрирования столбца «Кол.» в ПЭ PDF (x=155 мм = 439.37 пт) и отсутствия склеек TJ в чертежах
+    for pe_idx in (1, 2):
+        pe_pdf_path = DRAWINGS / f"{D.doc_id('PE').replace(' ', '_')}_лист{pe_idx}.pdf"
+        if pe_pdf_path.exists():
+            pe_pg = pymupdf.open(str(pe_pdf_path))[0]
+            cxs = []
+            for w in pe_pg.get_text("words"):
+                x0, y0, x1, y1, txt = w[:5]
+                if 423 < x0 and x1 < 456 and 55 < y0 < 700 and re.fullmatch(r"\d+(?:[.,]\d+)?", txt):
+                    cx = (x0 + x1) / 2.0
+                    cxs.append((txt, round(cx, 2)))
+                    if abs(cx - 439.37) > 1.2:
+                        errors.append(f"В ПЭ лист {pe_idx} смещено значение «Кол.» {txt!r}: cx={cx:.2f} пт (ожидалось 439.37)")
+            if cxs and (max(v for _, v in cxs) - min(v for _, v in cxs)) > 1.2:
+                errors.append(f"В ПЭ лист {pe_idx} разброс центров «Кол.» > 1.2 пт: {min(cxs, key=lambda t: t[1])}..{max(cxs, key=lambda t: t[1])}")
+
+    for drw_pdf in sorted(DRAWINGS.glob("*.pdf")):
+        d_pg = pymupdf.open(str(drw_pdf))[0]
+        raw_stream = d_pg.read_contents().decode("latin1", errors="replace")
+        big_jumps = re.findall(r"-\d{4,}(?:\(|<)", raw_stream)
+        if big_jumps:
+            errors.append(f"В {drw_pdf.name} обнаружены склеенные Cairo TJ-переходы ({len(big_jumps)} шт.)")
+        # Единый кегль строк наименования документа в основной надписи (первые листы форм 1 и 2)
+        if not drw_pdf.name.endswith("_лист2.pdf") or "_С3_" in drw_pdf.name:
+            # Графа 1 (наименование): 70×25 мм, от правого края листа x ∈ [w-125, w-55] мм, y ∈ [h-45, h-20] мм (форма 1) или [h-30, h-5] мм (форма 2)
+            mm = 72.0 / 25.4
+            is_f1 = d_pg.rect.width > 800  # А3
+            rx0 = d_pg.rect.width - (5 + 120) * mm + 1
+            rx1 = d_pg.rect.width - (5 + 50) * mm - 1
+            ry0 = d_pg.rect.height - (5 + (40 if is_f1 else 25)) * mm + 1
+            ry1 = d_pg.rect.height - (5 + (15 if is_f1 else 0)) * mm - 1
+            t_sizes = []
+            for blk in d_pg.get_text("dict", clip=pymupdf.Rect(rx0, ry0, rx1, ry1))["blocks"]:
+                for ln in blk.get("lines", []):
+                    for sp in ln.get("spans", []):
+                        if sp["text"].strip():
+                            t_sizes.append(round(sp["size"], 2))
+            if len(t_sizes) >= 2 and (max(t_sizes) - min(t_sizes)) > 0.25:
+                errors.append(f"В основной надписи {drw_pdf.name} разный кегль строк наименования: {t_sizes}")
 
     info = {
         "pdf_pages": pdf.page_count,

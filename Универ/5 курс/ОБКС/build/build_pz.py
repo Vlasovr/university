@@ -1450,17 +1450,6 @@ def append_appendices(doc):
         add_appendix_heading(doc, letter, title, first_in_section=False, blank_separator=True)
 
 
-def _set_code_para_border(p):
-    pPr = p._p.get_or_add_pPr()
-    for el in pPr.findall(qn("w:pBdr")):
-        pPr.remove(el)
-    pPr.append(parse_xml(
-        f'<w:pBdr {nsdecls("w")}>'
-        '<w:left w:val="single" w:sz="10" w:space="6" w:color="777777"/>'
-        '</w:pBdr>'
-    ))
-
-
 def build_configs_doc(export_pdf: bool = True) -> int:
     """Создаёт отдельный документ Приложения Г (ГУИР.400201.004 Д2) с листингами конфигураций."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -1510,31 +1499,59 @@ def build_configs_doc(export_pdf: bool = True) -> int:
     for ci, (title, path) in enumerate(cfg_files):
         ph = cdoc.add_paragraph()
         ph.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        ph.paragraph_format.page_break_before = (ci > 0)
+        ph.paragraph_format.page_break_before = False
         ph.paragraph_format.left_indent = Cm(0)
         ph.paragraph_format.first_line_indent = Cm(0)
-        ph.paragraph_format.space_before = Pt(4 if ci == 0 else 0)
-        ph.paragraph_format.space_after = Pt(4)
+        ph.paragraph_format.space_before = Pt(6 if ci == 0 else 14)
+        ph.paragraph_format.space_after = Pt(6)
         ph.paragraph_format.line_spacing = 1.0
         ph.paragraph_format.keep_with_next = True
         rh = ph.add_run(title)
         rh.bold = True
         rh.font.name = "Times New Roman"
-        rh.font.size = Pt(12)
+        rh.font.size = Pt(14)
 
-        for ln in path.read_text(encoding="utf-8").strip().splitlines():
+        raw_cfg_lines = path.read_text(encoding="utf-8").strip().splitlines()
+        # Собираем строки, превращая пустые строки в компактный интервал 4 пт после предыдущей
+        cfg_entries: list[tuple[str, bool]] = []
+        for ln in raw_cfg_lines:
+            if ln.strip() == "":
+                if cfg_entries:
+                    prev_ln, _ = cfg_entries[-1]
+                    cfg_entries[-1] = (prev_ln, True)
+            else:
+                # Укорачиваем декоративные полосы «# ======...» / «! ======...» до 62 символов,
+                # чтобы они не переносились на вторую строку при Courier New 12 пт (ширина поля 16,5 см)
+                m_bar = re.match(r"^([#!]\s*)(=+)$", ln)
+                if m_bar and len(ln) > 62:
+                    ln = m_bar.group(1) + "=" * (62 - len(m_bar.group(1)))
+                cfg_entries.append((ln, False))
+
+        for idx, (ln, has_gap_after) in enumerate(cfg_entries):
+            is_last_ln = (idx == len(cfg_entries) - 1)
             pc = cdoc.add_paragraph()
             pc.alignment = WD_ALIGN_PARAGRAPH.LEFT
-            pc.paragraph_format.left_indent = Cm(0.25)
-            pc.paragraph_format.first_line_indent = Cm(0)
+            # Первая строка от левого поля (0 см), автоперенос длинных строк с аккуратным отступом 0,8 см
+            pc.paragraph_format.left_indent = Cm(0.8)
+            pc.paragraph_format.first_line_indent = Cm(-0.8)
+            pc.paragraph_format.right_indent = Cm(0)
             pc.paragraph_format.space_before = Pt(0)
-            pc.paragraph_format.space_after = Pt(0)
-            pc.paragraph_format.line_spacing = 0.96
+            pc.paragraph_format.space_after = Pt(0 if is_last_ln else (4 if has_gap_after else 0))
+            pc.paragraph_format.line_spacing = 1.0
             suppress_hyphenation(pc)
-            _set_code_para_border(pc)
-            rc = pc.add_run(ln if ln else " ")
+            st = ln.lstrip()
+            if not is_last_ln and (st.startswith(("#", "!", "/")) or ln.rstrip().endswith("\\")):
+                pc.paragraph_format.keep_with_next = True
+            rc = pc.add_run(ln)
             rc.font.name = "Courier New"
-            rc.font.size = Pt(7.8)
+            rc.font.size = Pt(12)
+            rPr = rc._element.get_or_add_rPr()
+            for old_rf in rPr.findall(qn("w:rFonts")):
+                rPr.remove(old_rf)
+            rPr.append(parse_xml(
+                f'<w:rFonts {nsdecls("w")} w:ascii="Courier New" w:hAnsi="Courier New" '
+                'w:eastAsia="Courier New" w:cs="Courier New"/>'
+            ))
 
     cdoc.save(str(OUT_CFG_DOCX))
     print(f"Saved standalone Appendix G DOCX: {OUT_CFG_DOCX}")
@@ -1835,12 +1852,34 @@ def build_docx(
 
 
 def export_pdf_via_libreoffice(docx_path: Path, pdf_path: Path):
-    """Конвертирует DOCX в PDF через LibreOffice headless."""
+    """Конвертирует DOCX в PDF через LibreOffice headless (с реальными системными шрифтами macOS)."""
+    import os
+    import tempfile
+
     soffice = Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")
     if not soffice.exists():
         raise FileNotFoundError(f"LibreOffice not found at {soffice}")
     cmd = [str(soffice), "--headless", "--convert-to", "pdf", "--outdir", str(pdf_path.parent), str(docx_path)]
-    subprocess.run(cmd, check=True)
+    env = dict(os.environ)
+    supp_fonts = Path("/System/Library/Fonts/Supplemental")
+    if supp_fonts.is_dir() and "FONTCONFIG_FILE" not in env:
+        with tempfile.TemporaryDirectory(prefix="lo_fc_") as fc_dir:
+            fc_conf = Path(fc_dir) / "fonts.conf"
+            fc_conf.write_text(
+                '<?xml version="1.0"?>\n'
+                '<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n'
+                '<fontconfig>\n'
+                '  <dir>/System/Library/Fonts/Supplemental</dir>\n'
+                '  <dir>/System/Library/Fonts</dir>\n'
+                '  <dir>/Library/Fonts</dir>\n'
+                f'  <cachedir>{fc_dir}/cache</cachedir>\n'
+                '</fontconfig>\n',
+                encoding="utf-8",
+            )
+            env["FONTCONFIG_FILE"] = str(fc_conf)
+            subprocess.run(cmd, check=True, env=env)
+    else:
+        subprocess.run(cmd, check=True, env=env)
     generated = pdf_path.parent / (docx_path.stem + ".pdf")
     if generated != pdf_path:
         generated.replace(pdf_path)

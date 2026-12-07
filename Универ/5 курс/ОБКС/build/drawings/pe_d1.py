@@ -12,7 +12,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 
 import data as D  # noqa: E402
-from gost import S_MAIN, S_THIN, Canvas, sheet, title_form2, title_form2a  # noqa: E402
+from gost import S_MAIN, S_THIN, Canvas, fit_font_h, sheet, title_form2, title_form2a  # noqa: E402
 
 OUT = HERE.parent.parent / "Чертежи"
 ROW_H = 8.0
@@ -36,8 +36,9 @@ def _draw_table_grid(c: Canvas, x0, y0, y_end, cols, headers, vert_headers=()):
             if len(lines) == 1:
                 c.text_fit(cx, y0 + head_h / 2, hd, 3.0, cols[i] - 1.2, anchor="middle")
             else:
-                c.text_fit(cx, y0 + head_h / 2 - 2.3, lines[0], 2.7, cols[i] - 1.2, anchor="middle")
-                c.text_fit(cx, y0 + head_h / 2 + 2.3, lines[1], 2.7, cols[i] - 1.2, anchor="middle")
+                hh = fit_font_h(lines, 2.7, cols[i] - 1.2)
+                c.text(cx, y0 + head_h / 2 - 2.3, lines[0], hh, anchor="middle", vcenter=True)
+                c.text(cx, y0 + head_h / 2 + 2.3, lines[1], hh, anchor="middle", vcenter=True)
     y = y0 + head_h + ROW_H
     while y < y_end - 0.5:
         c.line(x0, y, xs[-1], y, S_THIN)

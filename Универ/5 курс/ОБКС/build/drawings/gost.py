@@ -35,6 +35,14 @@ def text_width(s: str, h: float) -> float:
     return f.getlength(s) / key * em
 
 
+def fit_font_h(lines: list[str], h: float, maxw: float, h_min: float = 1.8) -> float:
+    """Единая высота шрифта h для всех строк блока, чтобы ни одна не превышала maxw."""
+    hh = h
+    while hh > h_min and any(text_width(s, hh) > maxw for s in lines):
+        hh = round(hh - 0.1, 2)
+    return hh
+
+
 class Canvas:
     def __init__(self, w: float, h: float):
         self.w, self.h = w, h
@@ -145,10 +153,22 @@ class Canvas:
 
 
 def render(svg_path: Path, pdf_path: Path, png_path: Path, dpi=200):
-    """Конвертация через cairosvg в отдельном процессе (нужен путь к libcairo из Homebrew)."""
-    code = ("import cairosvg,sys;"
-            "cairosvg.svg2pdf(url=sys.argv[1],write_to=sys.argv[2]);"
-            "cairosvg.svg2png(url=sys.argv[1],write_to=sys.argv[3],dpi=int(sys.argv[4]))")
+    """Конвертация через cairosvg в отдельном процессе (нужен путь к libcairo из Homebrew).
+
+    В PDF-бэкенде Cairo подряд идущие <text> одного кегля на одной базовой линии
+    склеиваются в один массив TJ с относительным смещением; из-за расхождения ширин
+    глифов между CoreText и таблицей /W соседние столбцы (например «Кол.» в ПЭ)
+    съезжают влево. Микроточка цвета фона в углу (0, 0) принудительно закрывает BT/ET
+    только в потоке для svg2pdf, оставляя .svg чистым и задавая каждому <text> свой Tm.
+    """
+    code = (
+        "import cairosvg, pathlib, re, sys;"
+        "src = pathlib.Path(sys.argv[1]).read_text(encoding='utf-8');"
+        "pdf_src = re.sub(r'</text>(?=\\s*<text\\b)', "
+        "'</text><rect x=\"0\" y=\"0\" width=\"0.001\" height=\"0.001\" fill=\"white\"/>', src);"
+        "cairosvg.svg2pdf(bytestring=pdf_src.encode('utf-8'), write_to=sys.argv[2]);"
+        "cairosvg.svg2png(url=sys.argv[1], write_to=sys.argv[3], dpi=int(sys.argv[4]))"
+    )
     env = dict(os.environ, DYLD_FALLBACK_LIBRARY_PATH="/opt/homebrew/lib")
     subprocess.run([sys.executable, "-c", code, str(svg_path), str(pdf_path), str(png_path), str(dpi)],
                    check=True, env=env)
@@ -220,11 +240,12 @@ def title_form1(c: Canvas, designation: str, name_lines: list[str], sheet_no=1, 
     xr = xl + 70
     c.line(xr, y0 + 15, xr, y0 + 55, S_MAIN)
     c.text_fit(xl + 60, y0 + 7.5, designation, 7, 115, anchor="middle")
-    # наименование
-    nh = 5 if len(name_lines) <= 3 else 3.5
-    tot = len(name_lines) * nh + (len(name_lines) - 1) * 2
+    # наименование (единый кегль для всех строк, без перекоса толщины штриха)
+    nh = fit_font_h(name_lines, 5.0 if len(name_lines) <= 3 else 3.5, 64.0)
+    gap = 2.2
+    tot = len(name_lines) * nh + (len(name_lines) - 1) * gap
     for i, s in enumerate(name_lines):
-        c.text_fit(xl + 35, y0 + 27.5 - tot / 2 + i * (nh + 2) + nh / 2, s, nh, 68, anchor="middle")
+        c.text(xl + 35, y0 + 27.5 - tot / 2 + i * (nh + gap) + nh / 2, s, nh, anchor="middle", vcenter=True)
     # Лит / Масса / Масштаб
     c.line(xr, y0 + 20, x0 + 185, y0 + 20, S_MAIN)
     c.line(xr, y0 + 35, x0 + 185, y0 + 35, S_MAIN)
@@ -256,10 +277,11 @@ def title_form2(c: Canvas, designation: str, name_lines: list[str], sheet_no=1, 
     xr = xl + 70
     c.line(xr, y0 + 15, xr, y0 + 40, S_MAIN)
     c.text_fit(xl + 60, y0 + 7.5, designation, 7, 115, anchor="middle")
-    nh = 3.5
-    tot = len(name_lines) * nh + (len(name_lines) - 1) * 1.6
+    nh = fit_font_h(name_lines, 3.5, 64.0)
+    gap = 1.8
+    tot = len(name_lines) * nh + (len(name_lines) - 1) * gap
     for i, s in enumerate(name_lines):
-        c.text_fit(xl + 35, y0 + 27.5 - tot / 2 + i * (nh + 1.6) + nh / 2, s, nh, 68, anchor="middle")
+        c.text(xl + 35, y0 + 27.5 - tot / 2 + i * (nh + gap) + nh / 2, s, nh, anchor="middle", vcenter=True)
     c.line(xr, y0 + 20, x0 + 185, y0 + 20, S_MAIN)
     c.line(xr, y0 + 25, x0 + 185, y0 + 25, S_MAIN)
     c.line(xr + 15, y0 + 15, xr + 15, y0 + 25, S_MAIN)
