@@ -143,8 +143,9 @@ def draw():
     c.polyline([
         (r_x1 + bw, y_sw + bh / 2), (bus_r, y_sw + bh / 2), (bus_r, y_rt + bh / 2), (r_x2, y_rt + bh / 2)
     ], 0.5)
-    # Коммутатор — Точка доступа (вправо)
+    # Коммутатор — Точка доступа (вправо) и точка разветвления шины от SW1
     c.line(bus_r, y_sw + bh / 2, r_x2, y_ap + bh / 2, 0.5)
+    c.circle(bus_r, y_sw + bh / 2, 0.85, sw=0.2, fill="black")
     # Проводная шина к принтеру и ПК обоих помещений
     c.line(bus_r, y_sw + bh / 2, bus_r, y_pc + bh / 2, 0.5)
     c.line(bus_r, y_pr + bh / 2, r_x2, y_pr + bh / 2, 0.5)

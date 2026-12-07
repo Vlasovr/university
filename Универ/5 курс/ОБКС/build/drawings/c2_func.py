@@ -120,7 +120,7 @@ def draw():
     ap2 = (133, 187)
     SY.icon_ap(c, *ap2, s=0.95)
     SY.port_dot(c, ap2[0], ap2[1] - 6.2, r=0.8)
-    c.text(ap2[0] + 1.8, ap2[1] - 6.8, "G0", 1.6)
+    c.text(ap2[0] + 1.8, ap2[1] - 6.8, "eth0", 1.6)
     SY.port_dot(c, ap2[0] - 7.5, ap2[1], r=0.8)
     SY.port_dot(c, ap2[0] + 7.5, ap2[1], r=0.8)
     _lines_c(c, ap2[0], ap2[1] + 7.5, [
@@ -263,7 +263,7 @@ def draw():
     ap1 = (302, 187)
     SY.icon_ap(c, *ap1, s=0.95)
     SY.port_dot(c, ap1[0], ap1[1] - 6.2, r=0.8)
-    c.text(ap1[0] + 1.8, ap1[1] - 6.8, "G0", 1.6)
+    c.text(ap1[0] + 1.8, ap1[1] - 6.8, "eth0", 1.6)
     SY.port_dot(c, ap1[0] - 7.5, ap1[1], r=0.8)
     SY.port_dot(c, ap1[0] + 7.5, ap1[1], r=0.8)
     _lines_c(c, ap1[0], ap1[1] + 7.5, [

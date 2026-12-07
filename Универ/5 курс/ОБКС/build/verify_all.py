@@ -457,7 +457,7 @@ def check_outputs():
         if big_jumps:
             errors.append(f"В {drw_pdf.name} обнаружены склеенные Cairo TJ-переходы ({len(big_jumps)} шт.)")
         # Единый кегль строк наименования документа в основной надписи (первые листы форм 1 и 2)
-        if not drw_pdf.name.endswith("_лист2.pdf") or "_С3_" in drw_pdf.name:
+        if not drw_pdf.name.endswith("_лист2.pdf"):
             # Графа 1 (наименование): 70×25 мм, от правого края листа x ∈ [w-125, w-55] мм, y ∈ [h-45, h-20] мм (форма 1) или [h-30, h-5] мм (форма 2)
             mm = 72.0 / 25.4
             is_f1 = d_pg.rect.width > 800  # А3

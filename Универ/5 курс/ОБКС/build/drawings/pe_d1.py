@@ -40,7 +40,7 @@ def _draw_table_grid(c: Canvas, x0, y0, y_end, cols, headers, vert_headers=()):
                 c.text(cx, y0 + head_h / 2 - 2.3, lines[0], hh, anchor="middle", vcenter=True)
                 c.text(cx, y0 + head_h / 2 + 2.3, lines[1], hh, anchor="middle", vcenter=True)
     y = y0 + head_h + ROW_H
-    while y < y_end - 0.5:
+    while y < y_end - 2.0:
         c.line(x0, y, xs[-1], y, S_THIN)
         y += ROW_H
     return xs, y0 + head_h
