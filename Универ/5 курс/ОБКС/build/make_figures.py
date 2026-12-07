@@ -151,12 +151,12 @@ def fig_1_1_vlan_frame():
         x += w
 
     # Выноска структуры 4-байтового тега
-    ax.plot([tag_x, 22], [7.6, 4.8], color=C_AMBER, lw=0.9, ls="--")
-    ax.plot([tag_x + 12, 78], [7.6, 4.8], color=C_AMBER, lw=0.9, ls="--")
-    _box(ax, 22, 0.8, 18, 4.0, "TPID = 0x8100 (16 бит)", fc="#FDE0C2", ec=C_AMBER, fs=7.4, bold=True)
-    _box(ax, 40, 0.8, 11, 4.0, "PCP (3 бит)\nприоритет", fc=C_LAMBER, ec=C_AMBER, fs=7.0)
-    _box(ax, 51, 0.8, 7, 4.0, "DEI\n(1 бит)", fc=C_LAMBER, ec=C_AMBER, fs=6.9)
-    _box(ax, 58, 0.8, 20, 4.0, "VID (12 бит): 1–4094\nв проекте: 10, 20, 30, 40, 99", fc="#FCE8D0", ec=C_AMBER, fs=7.0, bold=True)
+    ax.plot([tag_x, 14], [7.6, 4.8], color=C_AMBER, lw=0.9, ls="--")
+    ax.plot([tag_x + 12, 86], [7.6, 4.8], color=C_AMBER, lw=0.9, ls="--")
+    _box(ax, 14, 0.8, 23, 4.0, "TPID = 0x8100\n(16 бит)", fc="#FDE0C2", ec=C_AMBER, fs=7.0, bold=True)
+    _box(ax, 37, 0.8, 13, 4.0, "PCP (3 бит)\nприоритет", fc=C_LAMBER, ec=C_AMBER, fs=6.9)
+    _box(ax, 50, 0.8, 9, 4.0, "DEI\n(1 бит)", fc=C_LAMBER, ec=C_AMBER, fs=6.8)
+    _box(ax, 59, 0.8, 27, 4.0, "VID (12 бит): 1–4094\nв проекте: 10, 20, 30, 40, 99", fc="#FCE8D0", ec=C_AMBER, fs=6.7, bold=True)
 
     _save(fig, "fig_1_1_vlan_frame.png")
 
@@ -272,13 +272,13 @@ def fig_2_1_fresnel_vpn():
     ax1.legend(loc="upper center", ncol=3, fontsize=7.2, frameon=True)
     ax1.spines["top"].set_visible(False); ax1.spines["right"].set_visible(False)
 
-    # б) GRE/IPsec поверх Internet (выбран)
+    # б) GRE/IPsec поверх Интернет (выбран)
     ax2.set_xlim(0, 100); ax2.set_ylim(0, 24); ax2.axis("off")
-    ax2.text(50, 22.0, "б) Выбранный вариант: туннель GRE поверх IPsec IKEv2 через сеть Internet (0 BYN сверх тарифа)",
-             ha="center", fontsize=8.8, fontweight="bold")
+    ax2.text(50, 22.0, "б) Выбранный вариант: туннель GRE поверх IPsec IKEv2 через сеть Интернет (без аренды канала)",
+             ha="center", fontsize=8.6, fontweight="bold")
     _box(ax2, 3, 3.8, 16, 11.5, "Здание 1\n10.1.0.0/24\n2001:db8:1100::/56\n+ FS1 (NAS)", fc=C_LGREEN, ec=C_GREEN, fs=7.3)
     _box(ax2, 22, 5.5, 13, 8, "RT1\nhEX refresh\n203.0.113.2", fc=C_LBLUE, ec=C_NAVY, fs=7.2, bold=True)
-    _box(ax2, 43, 3.8, 14, 9.5, "Internet\n(Белтелеком,\n1 GbE)", fc=C_LGRAY, ec=C_GRAY, fs=7.3, radius=2.5)
+    _box(ax2, 43, 3.8, 14, 9.5, "Интернет\n(Белтелеком,\n1 Гбит/с)", fc=C_LGRAY, ec=C_GRAY, fs=7.3, radius=2.5)
     _box(ax2, 65, 5.5, 13, 8, "RT2\nhEX refresh\n198.51.100.2", fc=C_LBLUE, ec=C_NAVY, fs=7.2, bold=True)
     _box(ax2, 81, 3.8, 16, 11.5, "Здание 2\n10.2.0.0/24\n2001:db8:2200::/56\n(7 ПК, 11 смартф.)", fc=C_LGREEN, ec=C_GREEN, fs=7.3)
     ax2.plot([19, 22], [9.5, 9.5], color="black", lw=1.4)
@@ -334,10 +334,10 @@ def fig_3_2_vlan_roas():
     fig, ax = plt.subplots(figsize=(8.6, 3.6))
     ax.set_xlim(0, 100); ax.set_ylim(0, 38); ax.axis("off")
 
-    _box(ax, 33, 27, 34, 8.5, "Маршрутизатор RT1 (hEX refresh)\nПодинтерфейсы VLAN на ether2:\nvlan10 (.33) | vlan20 (.1) | vlan30 (.57)\nvlan40 (.65) | vlan99 (.49) + Firewall",
-         fc=C_LBLUE, ec=C_NAVY, lw=1.3, fs=7.2, bold=True, radius=1.0)
-    _box(ax, 35, 14.5, 30, 6.0, "Коммутатор SW1 (TL-SG2016P)\n802.1Q VLAN filtering | MGMT: .50",
-         fc="#EDF2F7", ec=C_NAVY, lw=1.2, fs=7.4, bold=True, radius=0.8)
+    _box(ax, 30, 27, 40, 8.5, "Маршрутизатор RT1 (hEX refresh)\nПодинтерфейсы VLAN на ether2:\nvlan10 (.33) | vlan20 (.1) | vlan30 (.57)\nvlan40 (.65) | vlan99 (.49) + экран",
+         fc=C_LBLUE, ec=C_NAVY, lw=1.3, fs=7.1, bold=True, radius=1.0)
+    _box(ax, 30, 14.5, 40, 6.0, "Коммутатор SW1 (TL-SG2016P)\nIEEE 802.1Q | управление: .50",
+         fc="#EDF2F7", ec=C_NAVY, lw=1.2, fs=7.2, bold=True, radius=0.8)
 
     # Trunk с разноцветными нитями VLAN
     colors_v = [(C_NAVY, "10"), (C_AMBER, "20"), (C_TEAL, "30"), (C_GREEN, "40"), (C_RED, "99")]
@@ -405,32 +405,32 @@ def fig_3_4_firewall():
     _box(ax, 3, 13, 21, 8, "VLAN 20 (WIFI)\n22 личных смартфона\n(изоляция клиентов)", fc=C_LAMBER, ec=C_AMBER, fs=7.3, bold=True, radius=1)
     _box(ax, 3, 2.5, 21, 7, "ПК администратора\nPC1 (10.1.0.34)\nв VLAN 10", fc="#E8EAF6", ec="#3949AB", fs=7.2, bold=True, radius=1)
 
-    _box(ax, 40, 4, 17, 30, "Межсетевой\nэкран\nRT1 / RT2\n\nstateful\nIPv4 + IPv6\n\nПолитика\nпо умолчанию:\nDROP ALL",
-         fc="#F4F6F9", ec=C_NAVY, lw=1.5, fs=7.4, bold=True, radius=1.2)
+    _box(ax, 38.5, 4, 16.5, 30, "Межсетевой\nэкран\nRT1 / RT2\n\nконтроль\nсостояния\nIPv4 + IPv6\n\nПо умолчанию:\nDROP ALL",
+         fc="#F4F6F9", ec=C_NAVY, lw=1.5, fs=7.1, bold=True, radius=1.2)
 
-    _box(ax, 74, 27, 23, 8, "Internet (WAN)\nTCP/80 (HTTP) — ДА\nTCP/443 (HTTPS) — НЕТ", fc=C_LGRAY, ec=C_GRAY, fs=7.1, bold=True, radius=1)
-    _box(ax, 74, 18.5, 23, 6.2, "VLAN 40 (FS1 NAS)\nSMB TCP/445 (оба зд.)", fc=C_LGREEN, ec=C_GREEN, fs=7.1, bold=True, radius=1)
-    _box(ax, 74, 10.5, 23, 6.0, "VLAN 30 (PR1 / PR2)\nTCP 9100, 631, 515", fc=C_LTEAL, ec=C_TEAL, fs=7.1, bold=True, radius=1)
-    _box(ax, 74, 2.5, 23, 6.0, "VLAN 99 (MGMT)\nSSH 22, WinBox, HTTPS", fc=C_LRED, ec=C_RED, fs=7.1, bold=True, radius=1)
+    _box(ax, 76, 27, 21.5, 8, "Интернет (WAN)\nTCP/80 (HTTP) – ДА\nTCP/443 (HTTPS) – НЕТ", fc=C_LGRAY, ec=C_GRAY, fs=6.9, bold=True, radius=1)
+    _box(ax, 76, 18.5, 21.5, 6.2, "VLAN 40 (FS1 NAS)\nSMB TCP/445 (оба зд.)", fc=C_LGREEN, ec=C_GREEN, fs=6.9, bold=True, radius=1)
+    _box(ax, 76, 10.5, 21.5, 6.0, "VLAN 30 (PR1 / PR2)\nTCP 9100, 631, 515", fc=C_LTEAL, ec=C_TEAL, fs=6.9, bold=True, radius=1)
+    _box(ax, 76, 2.5, 21.5, 6.0, "VLAN 99 (MGMT)\nSSH 22, WinBox, HTTPS", fc=C_LRED, ec=C_RED, fs=6.9, bold=True, radius=1)
 
     def arr(p1, p2, col, txt="", ls="-", dy=1.2):
         ax.annotate("", xy=p2, xytext=p1, arrowprops=dict(arrowstyle="->", color=col, lw=1.4, ls=ls))
         if txt:
             ax.text((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2 + dy, txt, ha="center", va="center",
-                    fontsize=6.4, color=col, fontweight="bold",
-                    bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.85))
+                    fontsize=5.95, color=col, fontweight="bold",
+                    bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.88))
 
-    # Левые входы в firewall
-    arr((24, 29.5), (40, 29.5), C_NAVY, "весь трафик")
-    arr((24, 17.0), (40, 17.0), C_AMBER, "только HTTP/DNS")
-    arr((24, 6.0), (40, 6.0), "#3949AB", "адм. доступ")
+    # Левые входы в экран
+    arr((24, 29.5), (38.5, 29.5), C_NAVY, "весь трафик")
+    arr((24, 17.0), (38.5, 17.0), C_AMBER, "только HTTP/DNS")
+    arr((24, 6.0), (38.5, 6.0), "#3949AB", "адм. доступ")
 
     # Правые выходы
-    arr((57, 32.2), (74, 32.2), C_GREEN, "TCP/80 (V10, V20)", dy=1.4)
-    arr((57, 28.8), (74, 28.8), C_RED, "443 и пр. → DROP", ls="--", dy=-1.4)
-    arr((57, 21.6), (74, 21.6), C_GREEN, "V10 → 445 (V20: DROP)", dy=1.3)
-    arr((57, 13.5), (74, 13.5), C_TEAL, "V10 свой → печать", dy=1.3)
-    arr((57, 5.5), (74, 5.5), "#3949AB, ".strip(", "), "только PC1 (10.1.0.34)", dy=1.3)
+    arr((55, 32.2), (76, 32.2), C_GREEN, "TCP/80 (V10, V20)", dy=1.4)
+    arr((55, 28.8), (76, 28.8), C_RED, "443 и пр. → DROP", ls="--", dy=-1.4)
+    arr((55, 21.6), (76, 21.6), C_GREEN, "V10 → 445 (V20: DROP)", dy=1.3)
+    arr((55, 13.5), (76, 13.5), C_TEAL, "V10 свой → печать", dy=1.3)
+    arr((55, 5.5), (76, 5.5), "#3949AB", "только PC1 (10.1.0.34)", dy=1.3)
 
     _save(fig, "fig_3_4_firewall.png")
 

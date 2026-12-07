@@ -74,12 +74,26 @@ def check_sources():
     if "Режим доступа:" in refs_raw or "Дата доступа:" in refs_raw:
         errors.append("В refs_compact.txt отсутствует пробел перед ':' в «Режим/Дата доступа :»")
 
+    # Проверяем, что точные суммы в BYN/руб. не встречаются в разделах обоснования (только в смете 4.9 и Заключении)
+    for fn in B.MD_FILES:
+        if fn == "05_conclusion.md":
+            continue
+        raw = (CONTENT / fn).read_text(encoding="utf-8")
+        if fn == "04_scs.md":
+            raw = raw.split("## Сводная смета проекта")[0]
+        raw_nc = re.sub(r"```.*?```", "", raw, flags=re.S)
+        cur_hits = re.findall(r"\b(?:BYN|руб\.?)\b|предложени[йяю]|переплат\w*", raw_nc, re.I)
+        if cur_hits:
+            errors.append(f"Упоминание цен/магазинов в обосновании {fn}: {cur_hits[:6]}")
+
     if reg.missing_refs:
         errors.append(f"Отсутствуют описания источников: {sorted(reg.missing_refs)}")
     if reg.missing_labels:
         errors.append(f"Битые перекрёстные ссылки: {sorted(reg.missing_labels)}")
-    if len(reg.figs) != 16:
-        errors.append(f"Ожидалось 16 рисунков, найдено: {len(reg.figs)}")
+    if len(reg.figs) != 14:
+        errors.append(f"Ожидалось 14 рисунков, найдено: {len(reg.figs)}")
+    if len(reg.eqs) != 13:
+        errors.append(f"Ожидалось 13 формул, найдено: {len(reg.eqs)}")
     if len(reg.tabs) != 36:
         errors.append(f"Ожидалось 36 таблиц, найдено: {len(reg.tabs)}")
     if len(reg.cite_order) > 33:

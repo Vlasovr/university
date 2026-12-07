@@ -1667,6 +1667,9 @@ def build_docx(
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p.paragraph_format.space_before = Pt(0 if prev_tp in ("h1", "table", "gen", "fig") else 14)
                 p.paragraph_format.space_after = Pt(14)
+                if b["text"].strip() == "Сводная смета проекта":
+                    p.paragraph_format.page_break_before = True
+                    p.paragraph_format.space_before = Pt(0)
                 p.paragraph_format.keep_with_next = True
                 for r in p.runs:
                     r.bold = True
