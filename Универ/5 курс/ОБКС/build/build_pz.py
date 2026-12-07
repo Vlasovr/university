@@ -1450,10 +1450,30 @@ def append_appendices(doc):
         add_appendix_heading(doc, letter, title, first_in_section=False, blank_separator=True)
 
 
+def _set_clean_doc_props(document: docx.Document, title: str):
+    """Задаёт корректные метаданные DOCX (без автора шаблона и python-docx)."""
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    cp = document.core_properties
+    cp.author = "Власов Р. Е."
+    cp.last_modified_by = "Власов Р. Е."
+    cp.title = title
+    cp.subject = ""
+    cp.keywords = ""
+    cp.comments = ""
+    cp.category = ""
+    cp.revision = 1
+    cp.created = now
+    cp.modified = now
+    cp.last_printed = None
+
+
 def build_configs_doc(export_pdf: bool = True) -> int:
     """Создаёт отдельный документ Приложения Г (ГУИР.400201.004 Д2) с листингами конфигураций."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     cdoc = docx.Document()
+    _set_clean_doc_props(cdoc, "ГУИР.400201.004 Д2 — Листинги конфигураций сетевых устройств")
     sec = cdoc.sections[0]
     sec.orientation = WD_ORIENT.PORTRAIT
     sec.page_width = Cm(21.0)
@@ -1695,6 +1715,7 @@ def build_docx(
         toc_entries = [(lvl, lbl, 0) for lvl, lbl, _ in headings]
 
     doc = docx.Document(str(TEMPLATE))
+    _set_clean_doc_props(doc, "БГУИР КП 1-40 02 01 004 ПЗ — Локальная компьютерная сеть")
     fix_numbering_and_styles(doc)
     prepare_title_page(doc)
     append_task_sheet(doc)
@@ -1883,6 +1904,25 @@ def export_pdf_via_libreoffice(docx_path: Path, pdf_path: Path):
     generated = pdf_path.parent / (docx_path.stem + ".pdf")
     if generated != pdf_path:
         generated.replace(pdf_path)
+    # Очищаем XMP и выставляем корректного автора в /Info
+    from datetime import datetime
+    import pymupdf
+    stamp = datetime.now().strftime("D:%Y%m%d%H%M%S+03'00'")
+    tmp_pdf = pdf_path.with_suffix(".clean.tmp.pdf")
+    with pymupdf.open(str(pdf_path)) as pd:
+        pd.del_xml_metadata()
+        pd.set_metadata({
+            "author": "Власов Р. Е.",
+            "title": docx_path.stem.replace("_", " "),
+            "subject": "",
+            "keywords": "",
+            "creator": "",
+            "producer": "",
+            "creationDate": stamp,
+            "modDate": stamp,
+        })
+        pd.save(str(tmp_pdf), garbage=3, deflate=True)
+    tmp_pdf.replace(pdf_path)
     print(f"Exported PDF via LibreOffice: {pdf_path}")
 
 

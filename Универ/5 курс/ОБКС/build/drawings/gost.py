@@ -172,6 +172,25 @@ def render(svg_path: Path, pdf_path: Path, png_path: Path, dpi=200):
     env = dict(os.environ, DYLD_FALLBACK_LIBRARY_PATH="/opt/homebrew/lib")
     subprocess.run([sys.executable, "-c", code, str(svg_path), str(pdf_path), str(png_path), str(dpi)],
                    check=True, env=env)
+    # Очищаем producer (cairo) и выставляем автора «Власов Р. Е.»
+    from datetime import datetime
+    import pymupdf
+    stamp = datetime.now().strftime("D:%Y%m%d%H%M%S+03'00'")
+    tmp_pdf = pdf_path.with_suffix(".clean.tmp.pdf")
+    with pymupdf.open(str(pdf_path)) as pd:
+        pd.del_xml_metadata()
+        pd.set_metadata({
+            "author": "Власов Р. Е.",
+            "title": pdf_path.stem.replace("_", " "),
+            "subject": "",
+            "keywords": "",
+            "creator": "",
+            "producer": "",
+            "creationDate": stamp,
+            "modDate": stamp,
+        })
+        pd.save(str(tmp_pdf), garbage=3, deflate=True)
+    tmp_pdf.replace(pdf_path)
 
 
 # --------------------------------------------------------------------------
