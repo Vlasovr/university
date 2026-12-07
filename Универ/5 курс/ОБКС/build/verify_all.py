@@ -67,8 +67,8 @@ def check_sources():
         errors.append(f"Битые перекрёстные ссылки: {sorted(reg.missing_labels)}")
     if len(reg.figs) != 16:
         errors.append(f"Ожидалось 16 рисунков, найдено: {len(reg.figs)}")
-    if len(reg.tabs) != 46:
-        errors.append(f"Ожидалось 46 таблиц, найдено: {len(reg.tabs)}")
+    if len(reg.tabs) != 36:
+        errors.append(f"Ожидалось 36 таблиц, найдено: {len(reg.tabs)}")
     if len(reg.cite_order) > 33:
         errors.append(f"Слишком много источников ({len(reg.cite_order)} > 33)")
 
@@ -116,23 +116,30 @@ def check_docx_typography():
         return ["Нет итогового DOCX"]
     doc = docx.Document(str(OUT_DOCX))
 
-    # Проверяем кегль таблиц (>= 12 pt; исключаем 1x1 кодовые листинги и 1x3 формулы без рамок)
+    # Проверяем кегль таблиц: 14 пт для 2–4 столбцов (кроме строки «Примечание –»), >= 12 пт для 5–7 столбцов
     small_tbl_runs = []
+    small_narrow_runs = []
     for ti, tbl in enumerate(doc.tables):
-        if len(tbl.columns) == 1 and len(tbl.rows) == 1:
+        ncols = len(tbl.columns)
+        if ncols == 1 and len(tbl.rows) == 1:
             continue  # кодовый блок
-        if len(tbl.columns) == 3 and len(tbl.rows) == 1:
+        if ncols == 3 and len(tbl.rows) == 1:
             continue  # формула
         for row in tbl.rows:
             for cell in row.cells:
                 for p in cell.paragraphs:
+                    is_note = p.text.lstrip().startswith("Примечание")
                     for r in p.runs:
                         if r.text.strip() and r.font.size is not None:
                             pt = r.font.size.pt
                             if pt < 11.9:
                                 small_tbl_runs.append((ti, pt, r.text[:25]))
+                            elif ncols <= 4 and not is_note and pt < 13.9:
+                                small_narrow_runs.append((ti, ncols, pt, r.text[:25]))
     if small_tbl_runs:
         errors.append(f"Найдены ячейки таблиц с кеглем < 12 пт ({len(small_tbl_runs)} шт.), примеры: {small_tbl_runs[:5]}")
+    if small_narrow_runs:
+        errors.append(f"В таблицах 2–4 столбцов найден кегль < 14 пт ({len(small_narrow_runs)} шт.), примеры: {small_narrow_runs[:5]}")
 
     # Проверяем кегль TOC (строго 14 пт)
     bad_toc_pts = []
@@ -164,7 +171,7 @@ def check_outputs():
     pdf = pymupdf.open(str(OUT_PDF))
     cfg_pdf = pymupdf.open(str(OUT_CFG_PDF))
     full_txt = "\n".join(p.get_text() for p in pdf)
-    bad = re.findall(r"\?\?[a-z]+:[a-zA-Z0-9_]+\?\?|\[НЕТ ОПИСАНИЯ|\[@[a-zA-Z0-9_]+|Обновите оглавление|Error!|Ошибка!", full_txt)
+    bad = re.findall(r"\?\?[a-z]+:[a-zA-Z0-9_]+\?\?|\[НЕТ ОПИСАНИЯ|\[@[a-zA-Z0-9_]+|Обновите оглавление|Error!|Ошибка!|\*[A-Za-zА-Яа-я]", full_txt)
     if bad:
         errors.append(f"Найдены неразрешённые маркеры/ошибки в PDF: {bad[:10]}")
 
@@ -329,7 +336,8 @@ if __name__ == "__main__":
     print(f"Cited refs: {len(reg.cite_order)}, tables: {len(reg.tabs)}, eqs: {len(reg.eqs)}, figs: {len(reg.figs)}")
     if info:
         print(
-            f"PDF pages: {info['pdf_pages']} (+ Д2 configs: {info['cfg_pages']} p.), "
+            f"PDF pages: {info['pdf_pages']} (text Введение–Заключение: {(info['bib_start'] or 1) - (info['intro_page'] or 1)} p., "
+            f"Д2 configs: {info['cfg_pages']} p.), "
             f"chars: {info['chars']}, TOC: p.{info['toc_start']} ({info['toc_span']} p.) -> Intro p.{info['intro_page']}, "
             f"Bib: {info['bib_pages']} p. (from p.{info['bib_start']})"
         )

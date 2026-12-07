@@ -461,8 +461,20 @@ def gen_table_data(name: str) -> tuple[str, list[str], list[list[str]]]:
     if name == "router_ports":
         rows = []
         for b in (1, 2):
-            for port, mode, dest in D.router_ports(b):
-                rows.append([f"RT{b}", port, mode, dest])
+            pts = D.router_ports(b)
+            i = 0
+            while i < len(pts):
+                port, mode, dest = pts[i]
+                if mode == "резерв":
+                    j = i
+                    while j + 1 < len(pts) and pts[j + 1][1] == "резерв":
+                        j += 1
+                    lbl = f"{pts[i][0]}–{pts[j][0]}" if j > i else port
+                    rows.append([f"RT{b}", lbl, "резерв", "отключены" if j > i else dest])
+                    i = j + 1
+                else:
+                    rows.append([f"RT{b}", port, mode, dest])
+                    i += 1
         return (
             "Распределение портов маршрутизаторов RT1 и RT2",
             ["Устр.", "Порт", "Режим", "Подключение / назначение"],
@@ -470,7 +482,22 @@ def gen_table_data(name: str) -> tuple[str, list[str], list[list[str]]]:
         )
     if name in ("switch_ports_1", "switch_ports_2"):
         b = 1 if name.endswith("1") else 2
-        rows = [[f"G{p}", mode, vl, dev, sock] for p, mode, vl, dev, sock in D.switch_ports(b)]
+        pts = D.switch_ports(b)
+        rows = []
+        i = 0
+        while i < len(pts):
+            p, mode, vl, dev, sock = pts[i]
+            if mode == "отключён":
+                j = i
+                while j + 1 < len(pts) and pts[j + 1][1] == "отключён":
+                    j += 1
+                cnt = j - i + 1
+                lbl = f"G{pts[i][0]}–G{pts[j][0]}" if j > i else f"G{p}"
+                rows.append([lbl, "отключён", "–", f"резерв ({cnt} порт.)", "shutdown"])
+                i = j + 1
+            else:
+                rows.append([f"G{p}", mode, vl, dev, "–" if sock == "—" else sock])
+                i += 1
         return (
             f"Распределение портов коммутатора SW{b} (здание {b})",
             ["Порт", "Режим", "VLAN", "Подключённое устройство", "Розетка / примечание"],
@@ -821,8 +848,9 @@ class Registry:
             return f"??{kind}:{key}??"
 
         text = re.sub(r"\{(tab|fig|eq|app):([a-zA-Z0-9_]+)\}", rep_ref, text)
-        # Убираем случайную markdown-разметку **жирный** / `код`
+        # Убираем случайную markdown-разметку **жирный** / *курсив* / `код`
         text = re.sub(r"\*\*([^*]+)\*\*", r"\1", text)
+        text = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"\1", text)
         text = re.sub(r"`([^`]+)`", r"\1", text)
         return text
 
@@ -831,19 +859,10 @@ class Registry:
 # Вставка элементов в python-docx
 # --------------------------------------------------------------------------
 def _choose_table_font_pt(headers: list[str], rows: list[list[str]], font_pt: float | None) -> float:
-    """Подбирает кегль таблицы строго в пределах СТП 01-2024: 14 пт (обычные) или 12 пт (широкие)."""
+    """Кегль таблиц по СТП 01-2024: строго 14 пт для 2–4 столбцов, 12 пт для 5–7 столбцов."""
     if font_pt is not None:
         return max(12.0, float(font_pt))
-    ncols = len(headers)
-    if ncols <= 3:
-        return 14.0
-    if ncols == 4:
-        row_lens = [sum(len(c.strip()) for c in r) for r in rows] + [sum(len(h.strip()) for h in headers)]
-        max_word = max((len(w) for r in ([headers] + rows) for c in r for w in re.findall(r"\S+", c)), default=0)
-        if max(row_lens, default=0) <= 68 and max_word <= 18:
-            return 14.0
-        return 12.0
-    return 12.0
+    return 14.0 if len(headers) <= 4 else 12.0
 
 
 def _set_table_borders_custom(tbl, bottom_visible=True):
@@ -891,13 +910,15 @@ def add_styled_table(
     font_pt: float | None = None,
     note: str | None = None,
     split_at: list[int] | None = None,
+    trailing_spacer: bool = True,
 ):
     """Вставляет таблицу по СТП 01-2024 (14/12 пт, «Продолжение таблицы X.Y», строка примечания)."""
     eff_pt = _choose_table_font_pt(headers, rows, font_pt)
     ncols = len(headers)
-    hpad = 40 if ncols >= 6 else (54 if ncols == 5 else 65)
-    vpad_hdr = 42 if eff_pt <= 12.0 else 48
-    vpad_row = 32 if eff_pt <= 12.0 else 38
+    is_full_bom = (len(rows) >= 24 and ncols == 6)
+    hpad = 36 if ncols >= 6 else (48 if ncols == 5 else 54)
+    vpad_hdr = 22 if is_full_bom else (42 if eff_pt <= 12.0 else 48)
+    vpad_row = 10 if is_full_bom else (34 if eff_pt <= 12.0 else 40)
 
     # Расчёт пропорциональных ширин столбцов (ширина текстового поля = 16,5 см = 9355 dxa)
     total_dxa = 9355
@@ -1062,13 +1083,15 @@ def add_styled_table(
             rn.font.size = Pt(12.0)
 
     # Пустая строка (отбивка ~14 пт) после последней части таблицы по СТП 01-2024
-    sp = doc.add_paragraph()
-    sp.paragraph_format.first_line_indent = Cm(0)
-    sp.paragraph_format.space_before = Pt(0)
-    sp.paragraph_format.space_after = Pt(12)
-    sp.paragraph_format.line_spacing = 1.0
-    sr = sp.add_run("")
-    sr.font.size = Pt(2)
+    # (не добавляем в самом конце раздела перед разрывом страницы, чтобы избежать пустого листа)
+    if trailing_spacer:
+        sp = doc.add_paragraph()
+        sp.paragraph_format.first_line_indent = Cm(0)
+        sp.paragraph_format.space_before = Pt(0)
+        sp.paragraph_format.space_after = Pt(12)
+        sp.paragraph_format.line_spacing = 1.0
+        sr = sp.add_run("")
+        sr.font.size = Pt(2)
 
 
 def add_equation(doc, tex: str, eq_num: str, punct: str = "."):
@@ -1082,7 +1105,7 @@ def add_equation(doc, tex: str, eq_num: str, punct: str = "."):
         cell = tbl.rows[0].cells[j]
         cell.width = w
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        set_cell_margins(cell, top=100, bottom=100, left=20, right=20)
+        set_cell_margins(cell, top=95, bottom=95, left=20, right=20)
         p = cell.paragraphs[0]
         p.paragraph_format.first_line_indent = Cm(0)
         p.paragraph_format.space_before = Pt(2)
@@ -1108,10 +1131,13 @@ def add_equation(doc, tex: str, eq_num: str, punct: str = "."):
     rn.font.size = Pt(14)
 
 
-def add_code_block(doc, code_text: str, font_pt=9.0, line_spacing=0.98):
+def add_code_block(doc, code_text: str, font_pt=7.7, line_spacing=0.96):
     tbl = doc.add_table(rows=1, cols=1)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     set_table_width_pct(tbl, 5000)
+    lines = code_text.splitlines()
+    if len(lines) <= 20:
+        set_row_props(tbl.rows[0], is_header=False, cant_split=True)
     # Тонкая серая рамка для листинга
     tblPr = tbl._tbl.tblPr
     for el in tblPr.findall(qn("w:tblBorders")):
@@ -1145,7 +1171,7 @@ def add_code_block(doc, code_text: str, font_pt=9.0, line_spacing=0.98):
     sp.add_run("").font.size = Pt(2)
 
 
-def add_figure(doc, img_path: Path, caption: str, max_w_cm=15.8, max_h_cm=11.5):
+def add_figure(doc, img_path: Path, caption: str, max_w_cm=15.8, max_h_cm=10.8):
     with Image.open(img_path) as im:
         iw, ih = im.size
     aspect = iw / ih if ih else 1.6
@@ -1160,7 +1186,7 @@ def add_figure(doc, img_path: Path, caption: str, max_w_cm=15.8, max_h_cm=11.5):
     p_img.paragraph_format.left_indent = Cm(0)
     p_img.paragraph_format.first_line_indent = Cm(0)
     p_img.paragraph_format.space_before = Pt(14)
-    p_img.paragraph_format.space_after = Pt(10)
+    p_img.paragraph_format.space_after = Pt(8)
     p_img.paragraph_format.line_spacing = 1.0
     p_img.paragraph_format.keep_with_next = True
     p_img.add_run().add_picture(str(img_path), width=Cm(w_cm))
@@ -1508,6 +1534,7 @@ def add_where_block(doc, text: str):
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(0)
         p.paragraph_format.line_spacing = 1.0
+        p.paragraph_format.keep_with_next = (idx < len(items) - 1)
         if idx == 0:
             set_exact_first_line_indent(p, left_twips=tab_twips, hanging_twips=tab_twips)
             pPr = p._p.get_or_add_pPr()
@@ -1656,7 +1683,9 @@ def build_docx(
                 title = reg.resolve(b["caption"])
                 headers = [reg.resolve(h) for h in b["headers"]]
                 rows = [[reg.resolve(c) for c in r] for r in b["rows"]]
-                add_styled_table(doc, num, title, headers, rows, split_at=split_map.get(num))
+                nxt = blocks[bi + 1] if bi + 1 < len(blocks) else None
+                need_sp = not (nxt is None or nxt["type"] in ("h1", "h_unnum"))
+                add_styled_table(doc, num, title, headers, rows, split_at=split_map.get(num), trailing_spacer=need_sp)
                 table_meta.append({"num": num, "nrows": len(rows), "has_note": False})
             elif tp == "gen":
                 num = reg.gen_tabs[(fi, bi)]
@@ -1668,7 +1697,12 @@ def build_docx(
                         "при закупке 12 лицензий Microsoft Windows 11 Pro OEI (+1\u00a0800,00 BYN) "
                         "итог составит 31\u00a0605,94 BYN."
                     )
-                add_styled_table(doc, num, title, headers, rows, note=note, split_at=split_map.get(num))
+                sp_for_gen = split_map.get(num)
+                if b["name"] == "bom_full":
+                    sp_for_gen = sorted(set([-1] + list(sp_for_gen or [])))
+                nxt = blocks[bi + 1] if bi + 1 < len(blocks) else None
+                need_sp = not (nxt is None or nxt["type"] in ("h1", "h_unnum"))
+                add_styled_table(doc, num, title, headers, rows, note=note, split_at=sp_for_gen, trailing_spacer=need_sp)
                 table_meta.append({"num": num, "nrows": len(rows), "has_note": bool(note)})
             elif tp == "eq":
                 num = reg.eqs[b["label"]]
