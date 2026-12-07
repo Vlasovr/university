@@ -362,6 +362,33 @@ def check_outputs():
     if orphan_conts:
         errors.append(f"Однострочные продолжения таблиц: {orphan_conts}")
 
+    # Проверка заполненности последней страницы каждого крупного раздела (>= 50 % высоты поля)
+    sec_starts = []
+    sec_markers = (
+        "ВВЕДЕНИЕ", "1 ОБЗОР ЛИТЕРАТУРЫ", "2 СТРУКТУРНОЕ ПРОЕКТИРОВАНИЕ",
+        "3 ФУНКЦИОНАЛЬНОЕ ПРОЕКТИРОВАНИЕ", "4 ПРОЕКТИРОВАНИЕ СТРУКТУРИРОВАННОЙ",
+        "ЗАКЛЮЧЕНИЕ", "СПИСОК ИСПОЛЬЗОВАННЫХ ИСТОЧНИКОВ", "ПРИЛОЖЕНИЕ А",
+    )
+    for pidx in range(intro_page - 1, pdf.page_count):
+        t = pages_norm[pidx].strip()
+        for mk in sec_markers:
+            if t.startswith(mk) or re.match(r"^\d+\s+" + re.escape(mk), t):
+                sec_starts.append((pidx, mk))
+                break
+    low_sec_ends = []
+    for si in range(len(sec_starts) - 1):
+        _, mk = sec_starts[si]
+        end_i = sec_starts[si + 1][0] - 1
+        epg = pdf[end_i]
+        blks = [b for b in epg.get_text("blocks") if b[4].strip() and b[1] < 780]
+        imgs = epg.get_image_info(xrefs=False)
+        max_y = max([b[3] for b in blks] + [im["bbox"][3] for im in imgs] + [57])
+        fill_pct = max(0.0, min(100.0, (max_y - 57.0) / (785.0 - 57.0) * 100.0))
+        if fill_pct < 50.0:
+            low_sec_ends.append((mk[:22], end_i + 1 - ((toc_start or 4) - 2), round(fill_pct, 1)))
+    if low_sec_ends:
+        errors.append(f"Последняя страница раздела заполнена < 50 %: {low_sec_ends}")
+
     # Проверка печатной нумерации: титульник и Лист задания без номеров, СОДЕРЖАНИЕ начинается с «2»
     toc_idx0 = (toc_start or 4) - 1
     page_offset = (toc_idx0 + 1) - 2

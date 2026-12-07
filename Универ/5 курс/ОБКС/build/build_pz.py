@@ -915,10 +915,10 @@ def add_styled_table(
     """Вставляет таблицу по СТП 01-2024 (14/12 пт, «Продолжение таблицы X.Y», строка примечания)."""
     eff_pt = _choose_table_font_pt(headers, rows, font_pt)
     ncols = len(headers)
-    is_full_bom = (len(rows) >= 24 and ncols == 6)
-    hpad = 36 if ncols >= 6 else (48 if ncols == 5 else 54)
-    vpad_hdr = 22 if is_full_bom else (42 if eff_pt <= 12.0 else 48)
-    vpad_row = 10 if is_full_bom else (34 if eff_pt <= 12.0 else 40)
+    is_compact_page = (len(rows) >= 22)
+    hpad = 32 if (is_compact_page and ncols >= 7) else (36 if ncols >= 6 else (48 if ncols == 5 else 54))
+    vpad_hdr = 20 if is_compact_page else (40 if eff_pt <= 12.0 else 44)
+    vpad_row = 10 if is_compact_page else (30 if eff_pt <= 12.0 else 36)
 
     # Расчёт пропорциональных ширин столбцов (ширина текстового поля = 16,5 см = 9355 dxa)
     total_dxa = 9355
@@ -1011,6 +1011,56 @@ def add_styled_table(
             gc.set(qn("w:w"), str(cw))
             tblGrid.append(gc)
 
+        keep_whole = (not cuts) and (len(part_rows) <= 14 or is_compact_page)
+
+        # Определяем единообразное выравнивание (СТП 01-2024: без разнобоя внутри строки/графы)
+        _CENTER_WORDS = {
+            "да", "нет", "есть", "отсутствует", "бюджетный", "средний", "высокий",
+            "выбран", "отклонён", "выбран (ups1)", "выбран (ups2)", "пассивное",
+            "лазерная", "медь", "cca", "pvc", "lszh", "шт.", "м", "л.", "с.",
+            "бухта", "компл.", "не закупается", "разрешить", "отбросить",
+            "ipv4", "ipv6", "ipv4, ipv6", "wan", "lan", "poe", "access",
+            "trunk", "резерв", "статический", "отключены", "текстовый файл",
+            "бинарный файл", "бытовой класс",
+        }
+
+        def _is_center_val(s: str) -> bool:
+            st = s.strip()
+            if not st or st in ("–", "—", "-"):
+                return True
+            if st.lower() in _CENTER_WORDS:
+                return True
+            # Числа, диапазоны, дроби, проценты, арифметические выражения («6 + 3 = 9», «550 × 450 × 500»)
+            if re.match(r"^[\d\s\u00a0,\.−–+=/%±×·<>≤≥≈~():-]+$", st) and len(st) <= 26:
+                return True
+            # Короткие коды (G1, XS10, RT1, 1U, 1-01, 2-11, PC1…PC12, /27 (30))
+            if re.match(r"^(?:[A-ZА-Я]{1,3}\d+[A-ZА-Я]?|\d+[–-]\d+U?|\d+U|\d+–\d+U\s*/\s*\d+U|\d+-\d+|Зд\.\s*\d+|Здание\s*\d+|/\d+\s*\(\d+\))$", st):
+                return True
+            # Короткое число с единицей («3 года», «24–36 мес», «до 128», «до 4 096», «18 / 18 стр./мин»)
+            if re.match(r"^(?:до\s+|около\s+)?[\d\s\u00a0,\.−–/+]+(?:года|лет|мес\.?|гб|тб|мб|вт|ва|ггц|мгц|дб|дбм|дби|мм|м|стр\.?/мин|гбит/с|мбит/с)$", st.lower()):
+                return True
+            return False
+
+        is_matrix = bool(headers) and headers[0].strip() in ("Критерий", "Параметр") and ncols >= 3
+        col_center: list[bool] = [False] * ncols
+        if not is_matrix:
+            for j in range(ncols):
+                vals = [
+                    r[j].strip() for r in rows
+                    if j < len(r) and r[j].strip() and r[j].strip() not in ("–", "—", "-")
+                    and not (j == 0 and r[j].strip().startswith(("Итого", "ИТОГО")))
+                ]
+                if vals:
+                    ratio = sum(1 for v in vals if _is_center_val(v)) / len(vals)
+                    # Узкие/числовые/кодовые столбцы выравниваем по центру целиком
+                    col_center[j] = (ratio >= 0.7) and (max(len(v) for v in vals) <= 26)
+        else:
+            # Для таблиц «Параметр | Здание 1 | Здание 2» с преимущественно числовыми графами (напр., табл. 4.9)
+            for j in range(1, ncols):
+                vals = [r[j].strip() for r in rows if j < len(r) and r[j].strip()]
+                if vals and sum(1 for v in vals if _is_center_val(v)) / len(vals) >= 0.75 and max(len(v) for v in vals) <= 28:
+                    col_center[j] = True
+
         # Шапка (по СТП 01-2024 – по центру, обычное начертание)
         set_row_props(tbl.rows[0], is_header=True, cant_split=True)
         for j, htxt in enumerate(headers):
@@ -1024,6 +1074,8 @@ def add_styled_table(
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(0)
             p.paragraph_format.line_spacing = 1.0
+            if keep_whole and part_rows:
+                p.paragraph_format.keep_with_next = True
             run = p.add_run(_nbsp_short(htxt))
             run.bold = False
             run.font.name = "Times New Roman"
@@ -1035,6 +1087,16 @@ def add_styled_table(
             set_row_props(row, is_header=False, cant_split=True)
             is_total = bool(rdata and any(t.startswith(("Итого", "ИТОГО")) for t in rdata[:3]))
             is_bottom_open = (not is_last) and (i == len(part_rows) - 1)
+            row_keep = keep_whole and (i < len(part_rows) - 1 or has_note)
+            # В матричных таблицах сравнения вся строка значений (j >= 1) выравнивается единообразно
+            matrix_row_center = False
+            if is_matrix:
+                vcells = [rdata[k].strip() for k in range(1, min(ncols, len(rdata)))]
+                non_dash = [v for v in vcells if v and v not in ("–", "—", "-")]
+                if non_dash:
+                    all_short = max(len(v) for v in non_dash) <= 22
+                    frac = sum(1 for v in non_dash if _is_center_val(v)) / len(non_dash)
+                    matrix_row_center = all_short and (frac >= 0.5 or max(len(v) for v in non_dash) <= 15)
             for j, raw_txt in enumerate(rdata):
                 ctxt = raw_txt.strip()
                 if not ctxt or ctxt in ("—", "-"):
@@ -1046,17 +1108,21 @@ def add_styled_table(
                 cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
                 set_cell_margins(cell, top=vpad_row, bottom=vpad_row, left=hpad, right=hpad)
                 p = cell.paragraphs[0]
-                is_num = bool(re.match(r"^[\d\s\u00a0,\.−–/%±-]+$", ctxt)) and len(ctxt) <= 16
-                is_code = (
-                    ctxt == "–"
-                    or bool(re.match(r"^[A-ZА-Я]{1,3}\d+[A-ZА-Я]?$", ctxt))
-                    or ctxt in ("шт.", "м", "л.", "с.", "WAN", "LAN", "PoE", "да", "нет", "бухта", "компл.")
-                )
-                p.alignment = WD_ALIGN_PARAGRAPH.CENTER if (is_num or is_code) else WD_ALIGN_PARAGRAPH.LEFT
+                if ctxt == "–":
+                    align_c = True
+                elif j == 0 and ctxt.startswith(("Итого", "ИТОГО")):
+                    align_c = False
+                elif is_matrix and j >= 1:
+                    align_c = matrix_row_center or col_center[j]
+                else:
+                    align_c = col_center[j]
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER if align_c else WD_ALIGN_PARAGRAPH.LEFT
                 p.paragraph_format.first_line_indent = Cm(0)
                 p.paragraph_format.space_before = Pt(0)
                 p.paragraph_format.space_after = Pt(0)
                 p.paragraph_format.line_spacing = 1.0
+                if row_keep:
+                    p.paragraph_format.keep_with_next = True
                 run = p.add_run(ctxt)
                 run.bold = is_total
                 run.font.name = "Times New Roman"
