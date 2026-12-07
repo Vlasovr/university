@@ -29,6 +29,8 @@ def check_sources():
     reg = B.Registry(ref_db)
     reg.scan(all_blocks)
 
+    max_code_len = 0
+    long_code_lines = []
     for fi, fn in enumerate(B.MD_FILES):
         raw = (CONTENT / fn).read_text(encoding="utf-8")
         in_code = False
@@ -38,6 +40,11 @@ def check_sources():
                 in_code = not in_code
                 continue
             if in_code:
+                max_code_len = max(max_code_len, len(line))
+                if len(line) > 58:
+                    long_code_lines.append((fn, lno, len(line), line))
+                if "—" in line:
+                    errors.append(f"Длинное тире '—' в коде {fn}:{lno}")
                 continue
             if "—" in line:
                 errors.append(f"Длинное тире '—' в {fn}:{lno}")
@@ -55,6 +62,12 @@ def check_sources():
                 for r in [b["headers"]] + b["rows"]:
                     for c in r:
                         reg.resolve(c)
+
+    if long_code_lines:
+        errors.append(
+            f"Строки кода длиннее 58 символов (риск переноса в Courier New 12 пт, макс. {max_code_len}): "
+            f"{[(f, l, n) for f, l, n, _ in long_code_lines[:6]]}"
+        )
 
     # Проверка пробелов перед двоеточием в библиографии (СТП 01-2024, п. 2.8.6 примеч. 4)
     refs_raw = (CONTENT / "refs_compact.txt").read_text(encoding="utf-8")
@@ -122,7 +135,8 @@ def check_docx_typography():
     for ti, tbl in enumerate(doc.tables):
         ncols = len(tbl.columns)
         if ncols == 1 and len(tbl.rows) == 1:
-            continue  # кодовый блок
+            errors.append(f"Обнаружена устаревшая таблица-рамка 1×1 для кода (индекс {ti})")
+            continue
         if ncols == 3 and len(tbl.rows) == 1:
             continue  # формула
         for row in tbl.rows:
@@ -151,6 +165,29 @@ def check_docx_typography():
     if bad_toc_pts:
         errors.append(f"В СОДЕРЖАНИИ найден кегль != 14 пт: {bad_toc_pts[:5]}")
 
+    # Проверяем, что встроенные листинги кода оформлены Courier New 12 пт (без рамок)
+    bad_code_pts = []
+    code_para_count = 0
+    prose_chars = 0
+    code_chars = 0
+    for p in doc.paragraphs:
+        is_code = bool(p.runs) and all(
+            (r.font.name == "Courier New" or not r.text.strip()) for r in p.runs
+        ) and any(r.font.name == "Courier New" and r.text.strip() for r in p.runs)
+        if is_code:
+            code_para_count += 1
+            code_chars += len(p.text)
+            for r in p.runs:
+                if r.text.strip() and r.font.size is not None and abs(r.font.size.pt - 12.0) > 0.1:
+                    bad_code_pts.append((r.font.size.pt, r.text[:25]))
+        else:
+            prose_chars += len(p.text)
+    if code_para_count == 0:
+        errors.append("Не найдено ни одного абзаца кода Courier New 12 пт в теле ПЗ")
+    if bad_code_pts:
+        errors.append(f"В абзацах кода найден кегль != 12 пт: {bad_code_pts[:5]}")
+    print(f"DOCX paragraphs: prose={prose_chars} chars, inline CLI={code_para_count} lines ({code_chars} chars)")
+
     return errors
 
 
@@ -178,6 +215,14 @@ def check_outputs():
     vadim_leaks = re.findall(r"Дулинец|150541|юридической компани|Chateau|LTE6|Antex|Blackview|Zpas|005 ПЗ|250541\.004", full_txt, re.I)
     if vadim_leaks:
         errors.append(f"Утечка из шаблона Вадима / старого шифра: {set(vadim_leaks)}")
+
+    banned_phrases = re.findall(
+        r"пояснениям\s+руководител|межздан|31[\s\u00a0]605,94|Windows\s+11|Примечание\s*[–-]\s*Цены\s+приведены",
+        full_txt,
+        re.I,
+    )
+    if banned_phrases:
+        errors.append(f"Найдены запрещённые формулировки в PDF: {sorted(set(banned_phrases))[:10]}")
 
     for needle in ("29\u00a0805,94", "ГУИР.400201.004", "MikroTik hEX refresh", "TL-SG2016P", "EAP613", "DS223j", "CP1100DN"):
         alt = needle.replace("\u00a0", " ")

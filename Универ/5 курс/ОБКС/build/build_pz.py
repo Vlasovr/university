@@ -1110,6 +1110,8 @@ def add_equation(doc, tex: str, eq_num: str, punct: str = "."):
         p.paragraph_format.first_line_indent = Cm(0)
         p.paragraph_format.space_before = Pt(2)
         p.paragraph_format.space_after = Pt(2)
+        if punct == ",":
+            p.paragraph_format.keep_with_next = True
 
     p_mid = tbl.rows[0].cells[1].paragraphs[0]
     p_mid.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -1131,44 +1133,45 @@ def add_equation(doc, tex: str, eq_num: str, punct: str = "."):
     rn.font.size = Pt(14)
 
 
-def add_code_block(doc, code_text: str, font_pt=7.7, line_spacing=0.96):
-    tbl = doc.add_table(rows=1, cols=1)
-    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-    set_table_width_pct(tbl, 5000)
-    lines = code_text.splitlines()
-    if len(lines) <= 20:
-        set_row_props(tbl.rows[0], is_header=False, cant_split=True)
-    # Тонкая серая рамка для листинга
-    tblPr = tbl._tbl.tblPr
-    for el in tblPr.findall(qn("w:tblBorders")):
-        tblPr.remove(el)
-    tblPr.append(parse_xml(
-        f'<w:tblBorders {nsdecls("w")}>'
-        '<w:top w:val="single" w:sz="4" w:space="0" w:color="BBBBBB"/>'
-        '<w:left w:val="single" w:sz="12" w:space="0" w:color="888888"/>'
-        '<w:bottom w:val="single" w:sz="4" w:space="0" w:color="BBBBBB"/>'
-        '<w:right w:val="single" w:sz="4" w:space="0" w:color="BBBBBB"/>'
-        '</w:tblBorders>'
-    ))
-    cell = tbl.rows[0].cells[0]
-    set_cell_margins(cell, top=50, bottom=50, left=90, right=70)
-    lines = code_text.splitlines()
-    for idx, ln in enumerate(lines):
-        p = cell.paragraphs[0] if idx == 0 else cell.add_paragraph()
+def add_code_block(doc, code_text: str, font_pt=12.0, line_spacing=1.0):
+    """Выводит фрагмент конфигурации как обычные абзацы Courier New 12 пт без рамки."""
+    raw_lines = code_text.splitlines()
+    # Убираем ведущие/хвостовые пустые строки; внутренние пустые строки превращаем в отступ 6 пт
+    entries: list[tuple[str, bool]] = []
+    for ln in raw_lines:
+        if ln.strip() == "":
+            if entries:
+                prev_ln, _ = entries[-1]
+                entries[-1] = (prev_ln, True)
+        else:
+            entries.append((ln, False))
+
+    for idx, (ln, has_gap_after) in enumerate(entries):
+        is_first = (idx == 0)
+        is_last = (idx == len(entries) - 1)
+        p = doc.add_paragraph(style="Normal")
+        suppress_hyphenation(p)
         p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p.paragraph_format.left_indent = Cm(1.25)
+        p.paragraph_format.right_indent = Cm(0)
         p.paragraph_format.first_line_indent = Cm(0)
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.space_before = Pt(2 if is_first else 0)
+        p.paragraph_format.space_after = Pt(8 if is_last else (5 if has_gap_after else 0))
         p.paragraph_format.line_spacing = line_spacing
+        # Не отрываем строку-комментарий, начало секции и перенос '\' от следующей команды
+        st = ln.lstrip()
+        if not is_last and (st.startswith(("#", "!")) or ln.rstrip().endswith("\\") or (st.startswith("/") and " " not in st.strip())):
+            p.paragraph_format.keep_with_next = True
         run = p.add_run(ln)
         run.font.name = "Courier New"
         run.font.size = Pt(font_pt)
-
-    sp = doc.add_paragraph()
-    sp.paragraph_format.first_line_indent = Cm(0)
-    sp.paragraph_format.space_before = Pt(0)
-    sp.paragraph_format.space_after = Pt(8)
-    sp.add_run("").font.size = Pt(2)
+        rPr = run._element.get_or_add_rPr()
+        for old_rf in rPr.findall(qn("w:rFonts")):
+            rPr.remove(old_rf)
+        rPr.append(parse_xml(
+            f'<w:rFonts {nsdecls("w")} w:ascii="Courier New" w:hAnsi="Courier New" '
+            'w:eastAsia="Courier New" w:cs="Courier New"/>'
+        ))
 
 
 def add_figure(doc, img_path: Path, caption: str, max_w_cm=15.8, max_h_cm=10.8):
@@ -1685,7 +1688,10 @@ def build_docx(
                 if txt.startswith("где "):
                     add_where_block(doc, txt)
                 else:
-                    add_rich_paragraph(doc, txt, style="Normal")
+                    p_obj = add_rich_paragraph(doc, txt, style="Normal")
+                    nxt = blocks[bi + 1] if bi + 1 < len(blocks) else None
+                    if nxt is not None and nxt["type"] == "code":
+                        p_obj.paragraph_format.keep_with_next = True
             elif tp == "list":
                 for it in b["items"]:
                     txt = "–\u00a0" + reg.resolve(it)
@@ -1703,12 +1709,6 @@ def build_docx(
                 num = reg.gen_tabs[(fi, bi)]
                 title, headers, rows = gen_table_data(b["name"])
                 note = None
-                if b["name"] == "bom_summary":
-                    note = (
-                        "Цены приведены без учёта лицензий ОС и личных смартфонов сотрудников; "
-                        "при закупке 12 лицензий Microsoft Windows 11 Pro OEI (+1\u00a0800,00 BYN) "
-                        "итог составит 31\u00a0605,94 BYN."
-                    )
                 sp_for_gen = split_map.get(num)
                 if b["name"] == "bom_full":
                     sp_for_gen = sorted(set([-1] + list(sp_for_gen or [])))
