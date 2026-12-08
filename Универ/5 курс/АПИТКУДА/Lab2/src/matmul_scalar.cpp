@@ -30,6 +30,9 @@ LAB2_NOINLINE void matmul_scalar_ikj_fixed(const Scalar* LAB2_RESTRICT a,
         for (std::size_t k = 0; k < N; ++k) {
             const Scalar a_ik = a_row[k];
             const Scalar* LAB2_RESTRICT b_row = b + k * N;
+#if defined(_MSC_VER) && defined(LAB2_DISABLE_AUTOVEC)
+#pragma loop(no_vector)
+#endif
             for (std::size_t j = 0; j < N; ++j) {
                 c_row[j] = mul_add_scalar(a_ik, b_row[j], c_row[j]);
             }
@@ -51,6 +54,9 @@ LAB2_NOINLINE void matmul_scalar_ikj_dyn(const Scalar* LAB2_RESTRICT a,
         for (std::size_t k = 0; k < inner_k; ++k) {
             const Scalar a_ik = a_row[k];
             const Scalar* LAB2_RESTRICT b_row = b + k * cols_b;
+#if defined(_MSC_VER) && defined(LAB2_DISABLE_AUTOVEC)
+#pragma loop(no_vector)
+#endif
             for (std::size_t j = 0; j < cols_b; ++j) {
                 c_row[j] = mul_add_scalar(a_ik, b_row[j], c_row[j]);
             }

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -13,14 +14,9 @@
 #elif defined(_WIN32)
 #include <intrin.h>
 #include <windows.h>
-#elif defined(__linux__)
-#include <fstream>
-#if defined(__x86_64__) || defined(__i386__)
-#include <cpuid.h>
-#endif
 #endif
 
-#if (defined(__APPLE__) || defined(__unix__)) && (defined(__x86_64__) || defined(__i386__))
+#if !defined(_WIN32) && (defined(__x86_64__) || defined(__i386__))
 #include <cpuid.h>
 #endif
 
@@ -163,9 +159,26 @@ inline void append_x86_cpuid_caches(SystemCacheInfo& info) {
     const std::uint32_t max_leaf = eax;
 
     char vendor[13] = {};
-    *reinterpret_cast<std::uint32_t*>(vendor + 0) = ebx;
-    *reinterpret_cast<std::uint32_t*>(vendor + 4) = edx;
-    *reinterpret_cast<std::uint32_t*>(vendor + 8) = ecx;
+    std::memcpy(vendor + 0, &ebx, sizeof(ebx));
+    std::memcpy(vendor + 4, &edx, sizeof(edx));
+    std::memcpy(vendor + 8, &ecx, sizeof(ecx));
+
+    if (info.cpu_brand == "Unknown CPU") {
+        std::uint32_t ext_max = 0, r1 = 0, r2 = 0, r3 = 0;
+        cpuid_query(0x80000000u, 0, ext_max, r1, r2, r3);
+        if (ext_max >= 0x80000004u) {
+            char brand[49] = {};
+            for (std::uint32_t i = 0; i < 3; ++i) {
+                std::uint32_t a = 0, b = 0, c = 0, d = 0;
+                cpuid_query(0x80000002u + i, 0, a, b, c, d);
+                std::memcpy(brand + i * 16 + 0, &a, 4);
+                std::memcpy(brand + i * 16 + 4, &b, 4);
+                std::memcpy(brand + i * 16 + 8, &c, 4);
+                std::memcpy(brand + i * 16 + 12, &d, 4);
+            }
+            info.cpu_brand = brand;
+        }
+    }
 
     std::uint32_t target_leaf = 0x04;
     if (std::string(vendor) == "AuthenticAMD") {
@@ -301,7 +314,13 @@ inline void print_system_info(const SystemCacheInfo& info, std::ostream& os) {
             os << ", ассоциативность не раскрывается ОС";
         }
         if (c.shared_by_cpus > 1) {
-            os << ", общий на " << c.shared_by_cpus << " ядер";
+            const std::size_t mod100 = c.shared_by_cpus % 100;
+            const std::size_t mod10 = c.shared_by_cpus % 10;
+            const char* word = (mod100 >= 11 && mod100 <= 14) ? "ядер"
+                             : (mod10 == 1) ? "ядро"
+                             : (mod10 >= 2 && mod10 <= 4) ? "ядра"
+                             : "ядер";
+            os << ", общий на " << c.shared_by_cpus << " " << word;
         }
         os << "\n";
     }

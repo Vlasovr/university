@@ -24,9 +24,12 @@ target_compile_definitions(matmul_vec PRIVATE MAT_N=${LAB2_MAT_N} NDEBUG)
 
 if(MSVC)
     target_compile_options(matmul_vec PRIVATE /W4 /O2 /fp:precise)
-    # Отключение автовекторизации для эталонных скалярных модулей
+    # На x64 MSVC не предоставляет штатного флага -fno-vectorize; используем
+    # LAB2_DISABLE_AUTOVEC (#pragma loop(no_vector)) и отчёт /Qvec-report:2.
     set_source_files_properties(src/matmul_naive.cpp src/matmul_scalar.cpp
-        PROPERTIES COMPILE_OPTIONS "/Qvec-report:2")
+        PROPERTIES
+            COMPILE_DEFINITIONS "LAB2_DISABLE_AUTOVEC=1"
+            COMPILE_OPTIONS "/Qvec-report:2")
     set_source_files_properties(src/matmul_autovec.cpp
         PROPERTIES COMPILE_OPTIONS "/Qvec-report:2")
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")

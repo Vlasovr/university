@@ -22,6 +22,7 @@
 #include <pthread/qos.h>
 #include <sys/sysctl.h>
 #elif defined(_WIN32)
+#include <intrin.h>
 #include <malloc.h>
 #endif
 
@@ -123,6 +124,8 @@ std::uint64_t read_hw_counter() noexcept {
     std::uint32_t lo = 0, hi = 0;
     asm volatile("rdtsc" : "=a"(lo), "=d"(hi));
     return (static_cast<std::uint64_t>(hi) << 32) | lo;
+#elif defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
+    return __rdtsc();
 #else
     return 0;
 #endif
@@ -194,7 +197,7 @@ std::vector<std::size_t> parse_sizes(const std::string& raw) {
     return out;
 }
 
-double checksum_xor_sum(const lab2::Scalar* data, std::size_t n) noexcept {
+double matrix_element_sum(const lab2::Scalar* data, std::size_t n) noexcept {
     double s = 0.0;
     for (std::size_t i = 0; i < n; ++i) {
         s += static_cast<double>(data[i]);
@@ -312,7 +315,7 @@ std::vector<MethodRow> benchmark_square(std::size_t n,
         }));
 
     const lab2::Scalar* ref = skip_naive ? c_scalar.get() : c_naive.get();
-    const double t_naive = skip_naive ? rows[0].median_s : rows[0].median_s;
+    const double t_naive = rows[0].median_s;
     const double t_scalar = skip_naive ? rows[0].median_s : rows[1].median_s;
 
     bool all_ok = true;
@@ -329,7 +332,7 @@ std::vector<MethodRow> benchmark_square(std::size_t n,
         }
     }
 
-    const double ref_sum = checksum_xor_sum(ref, count);
+    const double ref_sum = matrix_element_sum(ref, count);
 
     std::cout << "\n--- Размер матриц: " << n << " x " << n
               << (fixed_mode ? " (compile-time kFixedN)" : " (runtime dynamic)")
