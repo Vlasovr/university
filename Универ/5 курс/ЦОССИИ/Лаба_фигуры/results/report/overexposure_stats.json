@@ -1,0 +1,126 @@
+{
+ "overexposed_px": 27913,
+ "overexposed_pct": 2.42,
+ "without_filter_count": 7,
+ "with_filter_count": 6,
+ "without_filter": [
+  {
+   "cls": "circle",
+   "c": [
+    172,
+    330
+   ],
+   "over_frac": 0.088
+  },
+  {
+   "cls": "square",
+   "c": [
+    330,
+    955
+   ],
+   "over_frac": 0.0
+  },
+  {
+   "cls": "square",
+   "c": [
+    576,
+    863
+   ],
+   "over_frac": 0.101
+  },
+  {
+   "cls": "circle",
+   "c": [
+    481,
+    419
+   ],
+   "over_frac": 0.982
+  },
+  {
+   "cls": "hexagon",
+   "c": [
+    152,
+    794
+   ],
+   "over_frac": 0.0
+  },
+  {
+   "cls": "hexagon",
+   "c": [
+    348,
+    1206
+   ],
+   "over_frac": 0.087
+  },
+  {
+   "cls": "circle",
+   "c": [
+    351,
+    688
+   ],
+   "over_frac": 0.0
+  }
+ ],
+ "with_filter": [
+  {
+   "cls": "circle",
+   "c": [
+    172,
+    330
+   ],
+   "S4": 0.048,
+   "S6": 0.123,
+   "over_frac": 0.088
+  },
+  {
+   "cls": "square",
+   "c": [
+    330,
+    955
+   ],
+   "S4": 0.76,
+   "S6": 0.066,
+   "over_frac": 0.0
+  },
+  {
+   "cls": "square",
+   "c": [
+    576,
+    863
+   ],
+   "S4": 0.734,
+   "S6": 0.121,
+   "over_frac": 0.101
+  },
+  {
+   "cls": "hexagon",
+   "c": [
+    152,
+    794
+   ],
+   "S4": 0.044,
+   "S6": 0.744,
+   "over_frac": 0.0
+  },
+  {
+   "cls": "hexagon",
+   "c": [
+    348,
+    1206
+   ],
+   "S4": 0.12,
+   "S6": 0.598,
+   "over_frac": 0.087
+  },
+  {
+   "cls": "circle",
+   "c": [
+    351,
+    688
+   ],
+   "S4": 0.054,
+   "S6": 0.076,
+   "over_frac": 0.0
+  }
+ ]
+}

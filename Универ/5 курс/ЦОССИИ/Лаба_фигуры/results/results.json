@@ -1,0 +1,834 @@
+{
+ "1695128011374.jpg": [
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1074.0,
+    930.3
+   ],
+   "S4": 0.764,
+   "S6": 0.098,
+   "template_iou": 0.979,
+   "template": "square",
+   "model_support": 0.947,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    2057.5,
+    489.8
+   ],
+   "S4": 0.742,
+   "S6": 0.107,
+   "template_iou": 0.978,
+   "template": "square",
+   "model_support": 0.962,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    3448.5,
+    1350.8
+   ],
+   "S4": 0.845,
+   "S6": 0.02,
+   "template_iou": 0.971,
+   "template": "square",
+   "model_support": 0.97,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    2805.7,
+    1109.0
+   ],
+   "S4": 0.057,
+   "S6": 0.805,
+   "template_iou": 0.951,
+   "template": "hexagon",
+   "model_support": 0.954,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1412.6,
+    343.2
+   ],
+   "S4": 0.565,
+   "S6": 0.167,
+   "template_iou": 0.886,
+   "template": "square",
+   "model_support": 0.902,
+   "found_in_pass": 2,
+   "baseline_approxPolyDP": "не фигура"
+  }
+ ],
+ "1695128011387.jpg": [
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    3537.9,
+    1426.4
+   ],
+   "S4": 0.871,
+   "S6": 0.034,
+   "template_iou": 0.986,
+   "template": "square",
+   "model_support": 0.973,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1175.4,
+    996.6
+   ],
+   "S4": 0.758,
+   "S6": 0.108,
+   "template_iou": 0.978,
+   "template": "square",
+   "model_support": 0.968,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    2144.9,
+    561.2
+   ],
+   "S4": 0.737,
+   "S6": 0.119,
+   "template_iou": 0.976,
+   "template": "square",
+   "model_support": 0.955,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    2894.3,
+    1180.4
+   ],
+   "S4": 0.104,
+   "S6": 0.748,
+   "template_iou": 0.96,
+   "template": "hexagon",
+   "model_support": 0.941,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1508.3,
+    415.5
+   ],
+   "S4": 0.635,
+   "S6": 0.228,
+   "template_iou": 0.9,
+   "template": "square",
+   "model_support": 0.945,
+   "found_in_pass": 2,
+   "baseline_approxPolyDP": "не фигура"
+  }
+ ],
+ "1695138157734.jpg": [
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1074.0,
+    930.3
+   ],
+   "S4": 0.764,
+   "S6": 0.098,
+   "template_iou": 0.979,
+   "template": "square",
+   "model_support": 0.947,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    2057.5,
+    489.8
+   ],
+   "S4": 0.742,
+   "S6": 0.107,
+   "template_iou": 0.978,
+   "template": "square",
+   "model_support": 0.962,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    3448.5,
+    1350.8
+   ],
+   "S4": 0.845,
+   "S6": 0.02,
+   "template_iou": 0.971,
+   "template": "square",
+   "model_support": 0.97,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    2805.7,
+    1109.0
+   ],
+   "S4": 0.057,
+   "S6": 0.805,
+   "template_iou": 0.951,
+   "template": "hexagon",
+   "model_support": 0.954,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1412.6,
+    343.2
+   ],
+   "S4": 0.565,
+   "S6": 0.167,
+   "template_iou": 0.886,
+   "template": "square",
+   "model_support": 0.902,
+   "found_in_pass": 2,
+   "baseline_approxPolyDP": "не фигура"
+  }
+ ],
+ "1695138157743.jpg": [
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    3537.9,
+    1426.4
+   ],
+   "S4": 0.871,
+   "S6": 0.034,
+   "template_iou": 0.986,
+   "template": "square",
+   "model_support": 0.973,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1175.4,
+    996.6
+   ],
+   "S4": 0.758,
+   "S6": 0.108,
+   "template_iou": 0.978,
+   "template": "square",
+   "model_support": 0.968,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    2144.9,
+    561.2
+   ],
+   "S4": 0.737,
+   "S6": 0.119,
+   "template_iou": 0.976,
+   "template": "square",
+   "model_support": 0.955,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    2894.3,
+    1180.4
+   ],
+   "S4": 0.104,
+   "S6": 0.748,
+   "template_iou": 0.96,
+   "template": "hexagon",
+   "model_support": 0.941,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1508.3,
+    415.5
+   ],
+   "S4": 0.635,
+   "S6": 0.228,
+   "template_iou": 0.9,
+   "template": "square",
+   "model_support": 0.945,
+   "found_in_pass": 2,
+   "baseline_approxPolyDP": "не фигура"
+  }
+ ],
+ "1695138157752.jpg": [
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    641.5,
+    1296.6
+   ],
+   "S4": 0.026,
+   "S6": 0.091,
+   "template_iou": 0.979,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1752.3,
+    2591.8
+   ],
+   "S4": 0.844,
+   "S6": 0.067,
+   "template_iou": 0.971,
+   "template": "square",
+   "model_support": 0.974,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    657.5,
+    2480.6
+   ],
+   "S4": 0.034,
+   "S6": 0.757,
+   "template_iou": 0.964,
+   "template": "hexagon",
+   "model_support": 0.992,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1135.6,
+    2869.2
+   ],
+   "S4": 0.819,
+   "S6": 0.018,
+   "template_iou": 0.983,
+   "template": "square",
+   "model_support": 0.977,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    1149.1,
+    2190.4
+   ],
+   "S4": 0.015,
+   "S6": 0.055,
+   "template_iou": 0.964,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    1226.3,
+    3500.5
+   ],
+   "S4": 0.056,
+   "S6": 0.679,
+   "template_iou": 0.97,
+   "template": "hexagon",
+   "model_support": 0.996,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  }
+ ],
+ "1695138157765.jpg": [
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1783.9,
+    2621.0
+   ],
+   "S4": 0.8,
+   "S6": 0.037,
+   "template_iou": 0.978,
+   "template": "square",
+   "model_support": 0.974,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    661.2,
+    1324.6
+   ],
+   "S4": 0.049,
+   "S6": 0.111,
+   "template_iou": 0.979,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    681.9,
+    2509.8
+   ],
+   "S4": 0.063,
+   "S6": 0.744,
+   "template_iou": 0.97,
+   "template": "hexagon",
+   "model_support": 0.996,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    1172.4,
+    2214.3
+   ],
+   "S4": 0.052,
+   "S6": 0.03,
+   "template_iou": 0.971,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    1258.6,
+    3534.5
+   ],
+   "S4": 0.042,
+   "S6": 0.64,
+   "template_iou": 0.974,
+   "template": "hexagon",
+   "model_support": 0.996,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1165.5,
+    2903.7
+   ],
+   "S4": 0.756,
+   "S6": 0.06,
+   "template_iou": 0.972,
+   "template": "square",
+   "model_support": 0.966,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  }
+ ],
+ "1695138157776.jpg": [
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    944.0,
+    3500.7
+   ],
+   "S4": 0.028,
+   "S6": 0.826,
+   "template_iou": 0.986,
+   "template": "hexagon",
+   "model_support": 0.996,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1645.6,
+    2531.1
+   ],
+   "S4": 0.732,
+   "S6": 0.069,
+   "template_iou": 0.975,
+   "template": "square",
+   "model_support": 0.99,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    411.4,
+    2277.0
+   ],
+   "S4": 0.045,
+   "S6": 0.802,
+   "template_iou": 0.977,
+   "template": "hexagon",
+   "model_support": 0.993,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    999.9,
+    1992.9
+   ],
+   "S4": 0.038,
+   "S6": 0.02,
+   "template_iou": 0.974,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  },
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    516.5,
+    912.4
+   ],
+   "S4": 0.061,
+   "S6": 0.122,
+   "template_iou": 0.978,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    911.3,
+    2778.6
+   ],
+   "S4": 0.795,
+   "S6": 0.052,
+   "template_iou": 0.982,
+   "template": "square",
+   "model_support": 0.977,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  }
+ ],
+ "1695138157785.jpg": [
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    1084.5,
+    2281.1
+   ],
+   "S4": 0.021,
+   "S6": 0.052,
+   "template_iou": 0.972,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1723.2,
+    2780.6
+   ],
+   "S4": 0.724,
+   "S6": 0.028,
+   "template_iou": 0.98,
+   "template": "square",
+   "model_support": 0.987,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    589.4,
+    1275.5
+   ],
+   "S4": 0.03,
+   "S6": 0.062,
+   "template_iou": 0.971,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    529.4,
+    2573.0
+   ],
+   "S4": 0.031,
+   "S6": 0.808,
+   "template_iou": 0.984,
+   "template": "hexagon",
+   "model_support": 0.996,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    1083.6,
+    3745.5
+   ],
+   "S4": 0.09,
+   "S6": 0.763,
+   "template_iou": 0.968,
+   "template": "hexagon",
+   "model_support": 0.993,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1023.5,
+    3031.8
+   ],
+   "S4": 0.803,
+   "S6": 0.012,
+   "template_iou": 0.974,
+   "template": "square",
+   "model_support": 0.97,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  }
+ ],
+ "1695138157794.jpg": [
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1665.4,
+    2494.9
+   ],
+   "S4": 0.736,
+   "S6": 0.102,
+   "template_iou": 0.977,
+   "template": "square",
+   "model_support": 0.987,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    505.7,
+    951.1
+   ],
+   "S4": 0.032,
+   "S6": 0.084,
+   "template_iou": 0.978,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    952.5,
+    2758.0
+   ],
+   "S4": 0.778,
+   "S6": 0.027,
+   "template_iou": 0.979,
+   "template": "square",
+   "model_support": 0.967,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    438.2,
+    2293.8
+   ],
+   "S4": 0.06,
+   "S6": 0.806,
+   "template_iou": 0.976,
+   "template": "hexagon",
+   "model_support": 0.996,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "hexagon",
+   "cls_ru": "Шестиугольник",
+   "center_original_px": [
+    1010.8,
+    3478.5
+   ],
+   "S4": 0.043,
+   "S6": 0.789,
+   "template_iou": 0.98,
+   "template": "hexagon",
+   "model_support": 0.996,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "hexagon"
+  },
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    1014.0,
+    1988.0
+   ],
+   "S4": 0.061,
+   "S6": 0.083,
+   "template_iou": 0.98,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  }
+ ],
+ "1695138157805.jpg": [
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    1632.2,
+    2508.4
+   ],
+   "S4": 0.868,
+   "S6": 0.023,
+   "template_iou": 0.984,
+   "template": "square",
+   "model_support": 0.964,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    733.9,
+    1956.0
+   ],
+   "S4": 0.036,
+   "S6": 0.064,
+   "template_iou": 0.963,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
+  },
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    728.8,
+    2932.5
+   ],
+   "S4": 0.769,
+   "S6": 0.106,
+   "template_iou": 0.975,
+   "template": "square",
+   "model_support": 0.979,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  }
+ ],
+ "1725544579789.jpg": [
+  {
+   "cls": "square",
+   "cls_ru": "Квадрат",
+   "center_original_px": [
+    439.4,
+    667.6
+   ],
+   "S4": 0.856,
+   "S6": 0.023,
+   "template_iou": 0.987,
+   "template": "square",
+   "model_support": 0.973,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "square"
+  }
+ ]
+}
