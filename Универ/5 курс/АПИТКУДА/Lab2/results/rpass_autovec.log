@@ -1,0 +1,6 @@
+src/matmul_autovec.cpp:32:13: remark: vectorized loop (vectorization width: 4, interleaved count: 4) [-Rpass=loop-vectorize]
+   32 |             for (std::size_t j = 0; j < N; ++j) {
+      |             ^
+src/matmul_autovec.cpp:53:13: remark: vectorized loop (vectorization width: 4, interleaved count: 4) [-Rpass=loop-vectorize]
+   53 |             for (std::size_t j = 0; j < cols_b; ++j) {
+      |             ^
