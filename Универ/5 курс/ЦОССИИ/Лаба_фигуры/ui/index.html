@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>До / После — Поиск и распознавание фигур</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --surface-muted: #f8f9fb;
+      --border: #e1e4ea;
+      --text: #171a1f;
+      --muted: #5c6470;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff4ff;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #991b1b;
+      --circle: #ea580c;
+      --square: #c026d3;
+      --hexagon: #ca8a04;
+      --other: #64748b;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .dropzone {
+      border: 1.5px dashed #bfd0f6;
+      background: var(--accent-soft);
+      border-radius: 10px;
+      padding: 13px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: #e4ecff;
+    }
+
+    .dropzone strong {
+      display: block;
+      font-size: 13.5px;
+      color: var(--accent);
+    }
+
+    .dropzone span {
+      display: block;
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .dropzone input {
+      display: none;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    .file-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .file-btn {
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 9px;
+      padding: 8px 10px;
+      text-align: left;
+      cursor: pointer;
+      color: inherit;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: background 0.12s, border-color 0.12s;
+    }
+
+    .file-btn:hover {
+      background: var(--surface-muted);
+    }
+
+    .file-btn.active {
+      background: var(--accent-soft);
+      border-color: #bfd0f6;
+    }
+
+    .file-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .file-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-count {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .file-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tag-dup {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #eef0f4;
+      color: #475569;
+    }
+
+    .main {
+      padding: 18px 22px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, box-shadow 0.12s;
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .seg-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      padding: 4px 6px;
+    }
+
+    .primary-btn {
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .banner {
+      display: none;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      border: 1px solid var(--danger-border);
+      background: var(--danger-bg);
+      color: var(--danger-text);
+    }
+
+    .banner.visible { display: block; }
+
+    .banner.info {
+      border-color: #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 2px;
+    }
+
+    .current-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .current-title h2 {
+      margin: 0;
+      font-size: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .pill {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #e9ecf2;
+      color: #334155;
+    }
+
+    .pill.live {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .pill.gray {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .summary-chips {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .dot.circle { background: var(--circle); }
+    .dot.square { background: var(--square); }
+    .dot.hexagon { background: var(--hexagon); }
+    .dot.other { background: var(--other); }
+
+    .stage-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      min-height: 360px;
+    }
+
+    .side-by-side {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .pane {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pane figcaption {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .img-box {
+      background: #111318;
+      border-radius: 9px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      max-height: 68vh;
+    }
+
+    .img-box.light {
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+
+    .img-box img {
+      display: block;
+      max-width: 100%;
+      max-height: 68vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+
+    .curtain-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .curtain-stage {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      border-radius: 9px;
+      overflow: hidden;
+      background: #111318;
+      user-select: none;
+      touch-action: none;
+      cursor: ew-resize;
+    }
+
+    .curtain-stage img {
+      display: block;
+      max-width: 100%;
+      max-height: 66vh;
+      width: auto;
+      height: auto;
+      pointer-events: none;
+    }
+
+    .curtain-after {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: fill;
+      clip-path: inset(0 0 0 var(--split, 50%));
+    }
+
+    .curtain-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--split, 50%);
+      width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.45);
+      pointer-events: none;
+    }
+
+    .curtain-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #ffffff;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .curtain-badge {
+      position: absolute;
+      top: 10px;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(15, 23, 42, 0.72);
+      color: #ffffff;
+      pointer-events: none;
+    }
+
+    .curtain-badge.left { left: 10px; }
+    .curtain-badge.right { right: 10px; }
+
+    .curtain-range {
+      width: min(440px, 100%);
+      accent-color: var(--accent);
+    }
+
+    .single-view {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .single-view .note {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .empty-pane {
+      padding: 48px 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      background: var(--surface-muted);
+      border-radius: 9px;
+      border: 1px dashed var(--border);
+    }
+
+    .loader {
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius);
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(2px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 10;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .loader.visible { display: flex; }
+
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 3px solid #dbe4f8;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .table-header h3 {
+      margin: 0;
+      font-size: 14.5px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      min-width: 640px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--surface-muted);
+    }
+
+    th[title] {
+      text-decoration: underline dotted #94a3b8;
+      text-underline-offset: 3px;
+      cursor: help;
+    }
+
+    td.num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: right;
+    }
+
+    th.num { text-align: right; }
+
+    tbody tr:last-child td { border-bottom: 0; }
+
+    .diff-warn {
+      color: #b45309;
+      font-weight: 600;
+    }
+
+    .legend {
+      margin: 10px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: static;
+        height: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .file-list {
+        max-height: 210px;
+        overflow-y: auto;
+      }
+      .main {
+        padding: 14px;
+      }
+      .side-by-side {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Фигуры: До / После</h1>
+        <p>Просмотр работы метода АНСС без цвета</p>
+      </div>
+
+      <label class="dropzone" id="dropzone">
+        <strong>Загрузить своё фото</strong>
+        <span>Нажмите или перетащите JPG, PNG, WebP, BMP</span>
+        <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.webp,.bmp,image/*" />
+      </label>
+
+      <div class="section-label">Датасет (<span id="datasetCount">0</span>)</div>
+      <ul class="file-list" id="fileList"></ul>
+    </aside>
+
+    <main class="main">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <div class="segmented" role="tablist" aria-label="Что показать справа">
+            <button class="seg-btn active" data-tab="annotated" type="button">Результат</button>
+            <button class="seg-btn" data-tab="no_bg" type="button">Без фона</button>
+            <button class="seg-btn" data-tab="debug" type="button">Этапы</button>
+            <button class="seg-btn" data-tab="spectra" type="button">Спектры</button>
+          </div>
+
+          <div class="segmented" role="group" aria-label="Режим сравнения">
+            <button class="seg-btn active" data-layout="side" type="button">Рядом</button>
+            <button class="seg-btn" data-layout="curtain" type="button">Шторка</button>
+          </div>
+        </div>
+
+        <div class="toolbar-group">
+          <label class="check-label" title="Перед запуском убрать цвет, чтобы проверить работу алгоритма на чёрно-белом фото">
+            <input type="checkbox" id="grayscaleCheck" />
+            Подать как ч/б
+          </label>
+          <button class="primary-btn" id="rerunBtn" type="button" disabled>Пересчитать вживую</button>
+        </div>
+      </div>
+
+      <div class="banner" id="banner" role="alert"></div>
+
+      <div class="status-strip">
+        <div class="current-title">
+          <h2 id="currentName">Загрузка…</h2>
+          <span class="pill" id="sourcePill"></span>
+          <span class="pill gray" id="grayPill" style="display:none;">Ч/б вход</span>
+          <span class="pill" id="statsPill" style="display:none;"></span>
+        </div>
+        <div class="summary-chips" id="summaryChips"></div>
+      </div>
+
+      <section class="stage-card" id="stageCard">
+        <div id="stageContent"></div>
+        <div class="loader" id="loader">
+          <div class="spinner"></div>
+          <div><strong>Идёт распознавание…</strong></div>
+          <div style="font-size:12.5px;color:var(--muted);">Обычно занимает 8–14 секунд (реальный двухпроходный конвейер)</div>
+        </div>
+      </section>
+
+      <section class="table-card">
+        <div class="table-header">
+          <h3>Найденные фигуры</h3>
+        </div>
+        <div class="table-wrap" id="tableWrap"></div>
+        <p class="legend">
+          <strong>Подсказка:</strong>
+          <strong>S₄</strong> — похожесть на квадрат (4 стороны, около 0,6–0,9);
+          <strong>S₆</strong> — похожесть на шестиугольник (6 сторон, около 0,6–0,9; у круга обе близки к 0);
+          <strong>IoU</strong> — совпадение формы с идеальным шаблоном (порог ≥ 0,88);
+          <strong>Поддержка</strong> — доля контура шаблона, подтверждённая границами на фото (порог ≥ 0,75);
+          <strong>Проход 2</strong> — фигура собрана из кусочков после вычитания уже найденных соседей.
+        </p>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const TAB_LABELS = {
+      annotated: "Результат (подписи и шаблон)",
+      no_bg: "Без фона (I · M)",
+      debug: "Этапы обработки",
+      spectra: "Спектры гармоник S₁…S₁₂",
+    };
+
+    const BASELINE_RU = {
+      circle: "Круг",
+      square: "Квадрат",
+      hexagon: "Шестиугольник",
+    };
+
+    const state = {
+      dataset: [],
+      current: null,
+      lastUploadedFile: null,
+      tab: "annotated",
+      layout: "side",
+      split: 50,
+      busy: false,
+    };
+
+    const fileListEl = document.getElementById("fileList");
+    const datasetCountEl = document.getElementById("datasetCount");
+    const stageContentEl = document.getElementById("stageContent");
+    const tableWrapEl = document.getElementById("tableWrap");
+    const currentNameEl = document.getElementById("currentName");
+    const sourcePillEl = document.getElementById("sourcePill");
+    const grayPillEl = document.getElementById("grayPill");
+    const statsPillEl = document.getElementById("statsPill");
+    const summaryChipsEl = document.getElementById("summaryChips");
+    const bannerEl = document.getElementById("banner");
+    const loaderEl = document.getElementById("loader");
+    const rerunBtn = document.getElementById("rerunBtn");
+    const grayscaleCheck = document.getElementById("grayscaleCheck");
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+
+    function showBanner(msg, isInfo = false) {
+      if (!msg) {
+        bannerEl.className = "banner";
+        bannerEl.textContent = "";
+        return;
+      }
+      bannerEl.className = isInfo ? "banner visible info" : "banner visible";
+      bannerEl.textContent = msg;
+    }
+
+    function setBusy(flag) {
+      state.busy = flag;
+      loaderEl.classList.toggle("visible", flag);
+      rerunBtn.disabled = flag || (!state.current?.dataset_file && !state.lastUploadedFile);
+      fileInput.disabled = flag;
+      fileListEl.querySelectorAll("button").forEach((b) => { b.disabled = flag; });
+    }
+
+    function fmtNum(v) {
+      return typeof v === "number" ? v.toFixed(3).replace(".", ",") : "—";
+    }
+
+    function renderSidebar() {
+      datasetCountEl.textContent = String(state.dataset.length);
+      fileListEl.innerHTML = "";
+      for (const item of state.dataset) {
+        const li = document.createElement("li");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "file-btn" + (state.current?.dataset_file === item.name ? " active" : "");
+        btn.disabled = state.busy;
+
+        const row = document.createElement("div");
+        row.className = "file-row";
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "file-name";
+        nameSpan.textContent = item.name;
+        row.appendChild(nameSpan);
+
+        const cntSpan = document.createElement("span");
+        cntSpan.className = "file-count";
+        cntSpan.textContent = item.counts ? `${item.counts.total} шт.` : "нет кеша";
+        row.appendChild(cntSpan);
+        btn.appendChild(row);
+
+        const meta = document.createElement("div");
+        meta.className = "file-meta";
+        if (item.counts) {
+          meta.textContent = `Кр: ${item.counts.circle} · Кв: ${item.counts.square} · Ш: ${item.counts.hexagon}`;
+        } else {
+          meta.textContent = "Будет посчитан вживую";
+        }
+        if (item.duplicate_of) {
+          const dup = document.createElement("span");
+          dup.className = "tag-dup";
+          dup.textContent = "копия MD5";
+          meta.appendChild(dup);
+        }
+        btn.appendChild(meta);
+        btn.addEventListener("click", () => selectDatasetFile(item.name));
+        li.appendChild(btn);
+        fileListEl.appendChild(li);
+      }
+    }
+
+    function renderControls() {
+      document.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.tab === state.tab);
+      });
+      const canCurtain = state.tab === "annotated" || state.tab === "no_bg";
+      document.querySelectorAll("[data-layout]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.layout === state.layout);
+        if (btn.dataset.layout === "curtain") {
+          btn.disabled = !canCurtain;
+          btn.title = canCurtain ? "" : "Шторка доступна только для вкладок «Результат» и «Без фона»";
+        }
+      });
+      rerunBtn.disabled = state.busy || (!state.current?.dataset_file && !state.lastUploadedFile);
+    }
+
+    function renderHeader() {
+      const cur = state.current;
+      if (!cur) return;
+      currentNameEl.textContent = cur.name;
+
+      if (cur.source === "live") {
+        sourcePillEl.textContent = "Живой расчёт";
+        sourcePillEl.className = "pill live";
+      } else if (cur.source === "missing") {
+        sourcePillEl.textContent = "Нет кеша";
+        sourcePillEl.className = "pill";
+      } else {
+        sourcePillEl.textContent = cur.duplicate_of ? `Из кеша (копия ${cur.duplicate_of})` : "Из кеша results/";
+        sourcePillEl.className = "pill";
+      }
+
+      grayPillEl.style.display = cur.grayscale ? "inline-block" : "none";
+
+      if (cur.seconds !== null && cur.seconds !== undefined) {
+        statsPillEl.textContent = `${String(cur.seconds).replace(".", ",")} с · ${cur.n_hypotheses} гипотез`;
+        statsPillEl.style.display = "inline-block";
+      } else {
+        statsPillEl.style.display = "none";
+      }
+
+      summaryChipsEl.innerHTML = "";
+      if (cur.counts) {
+        const defs = [
+          ["circle", "Круг", cur.counts.circle],
+          ["square", "Квадрат", cur.counts.square],
+          ["hexagon", "Шестиугольник", cur.counts.hexagon],
+        ];
+        const total = document.createElement("span");
+        total.textContent = `Всего: ${cur.counts.total}`;
+        summaryChipsEl.appendChild(total);
+        for (const [key, label, val] of defs) {
+          const chip = document.createElement("span");
+          chip.className = "chip";
+          chip.innerHTML = `<span class="dot ${key}"></span>${label}: ${val}`;
+          summaryChipsEl.appendChild(chip);
+        }
+        if (cur.counts.other > 0) {
+          const chip = document.createElement("span");
+          chip.className = "chip";
+          chip.innerHTML = `<span class="dot other"></span>Не фигура: ${cur.counts.other}`;
+          summaryChipsEl.appendChild(chip);
+        }
+      }
+    }
+
+    function makePane(title, src, lightBg = false) {
+      const fig = document.createElement("figure");
+      fig.className = "pane";
+      const cap = document.createElement("figcaption");
+      cap.textContent = title;
+      fig.appendChild(cap);
+
+      if (!src) {
+        const empty = document.createElement("div");
+        empty.className = "empty-pane";
+        empty.textContent = state.tab === "spectra"
+          ? "Спектры строятся только если на фото найдена хотя бы одна фигура."
+          : "Для этой вкладки нет готового файла. Нажмите «Пересчитать вживую».";
+        fig.appendChild(empty);
+        return fig;
+      }
+
+      const box = document.createElement("div");
+      box.className = lightBg ? "img-box light" : "img-box";
+      const img = document.createElement("img");
+      img.src = src;
+      img.alt = title;
+      box.appendChild(img);
+      fig.appendChild(box);
+      return fig;
+    }
+
+    function renderCurtain(beforeSrc, afterSrc, afterLabel) {
+      const wrap = document.createElement("div");
+      wrap.className = "curtain-wrap";
+
+      const stage = document.createElement("div");
+      stage.className = "curtain-stage";
+      stage.style.setProperty("--split", `${state.split}%`);
+
+      const imgBefore = document.createElement("img");
+      imgBefore.src = beforeSrc;
+      imgBefore.alt = "До (исходное фото)";
+
+      const imgAfter = document.createElement("img");
+      imgAfter.src = afterSrc;
+      imgAfter.alt = afterLabel;
+      imgAfter.className = "curtain-after";
+
+      const line = document.createElement("div");
+      line.className = "curtain-line";
+      const knob = document.createElement("div");
+      knob.className = "curtain-knob";
+      knob.textContent = "↔";
+      line.appendChild(knob);
+
+      const badgeL = document.createElement("div");
+      badgeL.className = "curtain-badge left";
+      badgeL.textContent = "До";
+
+      const badgeR = document.createElement("div");
+      badgeR.className = "curtain-badge right";
+      badgeR.textContent = state.tab === "no_bg" ? "Без фона" : "После";
+
+      stage.append(imgBefore, imgAfter, line, badgeL, badgeR);
+
+      const range = document.createElement("input");
+      range.type = "range";
+      range.min = "0";
+      range.max = "100";
+      range.value = String(state.split);
+      range.className = "curtain-range";
+      range.setAttribute("aria-label", "Положение шторки сравнения До и После");
+
+      const updateSplit = (pct) => {
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        state.split = clamped;
+        stage.style.setProperty("--split", `${clamped}%`);
+        range.value = String(clamped);
+      };
+
+      const setFromPointer = (clientX) => {
+        const rect = stage.getBoundingClientRect();
+        if (rect.width > 0) updateSplit(((clientX - rect.left) / rect.width) * 100);
+      };
+
+      let dragging = false;
+      stage.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        stage.setPointerCapture(e.pointerId);
+        setFromPointer(e.clientX);
+      });
+      stage.addEventListener("pointermove", (e) => {
+        if (dragging) setFromPointer(e.clientX);
+      });
+      stage.addEventListener("pointerup", () => { dragging = false; });
+      stage.addEventListener("pointercancel", () => { dragging = false; });
+      range.addEventListener("input", () => updateSplit(Number(range.value)));
+
+      wrap.append(stage, range);
+      return wrap;
+    }
+
+    function renderStage() {
+      const cur = state.current;
+      stageContentEl.innerHTML = "";
+      if (!cur) return;
+
+      const beforeSrc = cur.images.original;
+      const afterSrc = cur.images[state.tab];
+      const afterLabel = TAB_LABELS[state.tab];
+      const isWidePanel = state.tab === "debug" || state.tab === "spectra";
+      const beforeTitle = cur.grayscale ? "До (переведено в ч/б)" : "До (исходное фото)";
+
+      if (isWidePanel) {
+        const box = document.createElement("div");
+        box.className = "single-view";
+        box.appendChild(makePane(afterLabel, afterSrc, true));
+        stageContentEl.appendChild(box);
+        return;
+      }
+
+      if (state.layout === "curtain" && beforeSrc && afterSrc) {
+        stageContentEl.appendChild(renderCurtain(beforeSrc, afterSrc, afterLabel));
+        return;
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "side-by-side";
+      grid.appendChild(makePane(beforeTitle, beforeSrc));
+      grid.appendChild(makePane(afterLabel, afterSrc));
+      stageContentEl.appendChild(grid);
+    }
+
+    function renderTable() {
+      const cur = state.current;
+      if (!cur || !cur.figures) {
+        tableWrapEl.innerHTML = '<div class="empty-pane">Нет данных для отображения.</div>';
+        return;
+      }
+      if (cur.figures.length === 0) {
+        tableWrapEl.innerHTML = '<div class="empty-pane">Фигуры (круг, квадрат, шестиугольник) не обнаружены.</div>';
+        return;
+      }
+
+      const table = document.createElement("table");
+      table.innerHTML = `
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Класс (АНСС)</th>
+            <th class="num" title="1 — найден сразу; 2 — собран из остаточных фрагментов">Проход</th>
+            <th class="num" title="4-кратная гармоника симметрии: высока у квадрата">S₄</th>
+            <th class="num" title="6-кратная гармоника симметрии: высока у шестиугольника">S₆</th>
+            <th class="num" title="Доля пересечения маски с идеальным шаблоном (порог ≥ 0,88)">IoU</th>
+            <th class="num" title="Доля контура шаблона, лежащая на границах фото (порог ≥ 0,75)">Поддержка</th>
+            <th title="Классический подсчёт вершин cv2.approxPolyDP — только для сравнения">approxPolyDP</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      `;
+      const tbody = table.querySelector("tbody");
+      cur.figures.forEach((f, idx) => {
+        const tr = document.createElement("tr");
+        const dotCls = ["circle", "square", "hexagon"].includes(f.cls) ? f.cls : "other";
+        const baseRaw = f.baseline_approxPolyDP || "—";
+        const baseText = BASELINE_RU[baseRaw] || baseRaw;
+        const mismatch = baseRaw !== f.cls;
+
+        tr.innerHTML = `
+          <td class="num">${idx + 1}</td>
+          <td><span class="chip"><span class="dot ${dotCls}"></span></span></td>
+          <td class="num">${f.found_in_pass ?? "—"}</td>
+          <td class="num">${fmtNum(f.S4)}</td>
+          <td class="num">${fmtNum(f.S6)}</td>
+          <td class="num">${fmtNum(f.template_iou)}</td>
+          <td class="num">${fmtNum(f.model_support)}</td>
+          <td class="${mismatch ? "diff-warn" : ""}"></td>
+        `;
+        tr.children[1].querySelector(".chip").append(document.createTextNode(f.cls_ru || f.cls));
+        tr.children[7].textContent = baseText;
+        tbody.appendChild(tr);
+      });
+      tableWrapEl.innerHTML = "";
+      tableWrapEl.appendChild(table);
+    }
+
+    function renderAll() {
+      renderSidebar();
+      renderControls();
+      renderHeader();
+      renderStage();
+      renderTable();
+    }
+
+    async function selectDatasetFile(name) {
+      if (state.busy) return;
+      showBanner("");
+      state.lastUploadedFile = null;
+      try {
+        const res = await fetch(`/api/dataset/${encodeURIComponent(name)}`);
+        const data = await res.json();
+        if (!res.ok) {
+          if (res.status === 404 && data.original) {
+            state.current = {
+              name,
+              dataset_file: name,
+              source: "missing",
+              grayscale: false,
+              seconds: null,
+              n_hypotheses: null,
+              counts: null,
+              figures: null,
+              images: { original: data.original, annotated: null, no_bg: null, debug: null, spectra: null },
+            };
+            renderAll();
+            showBanner(data.error, true);
+            return;
+          }
+          showBanner(data.error || "Не удалось загрузить кадр.");
+          return;
+        }
+        state.current = data;
+        renderAll();
+      } catch (err) {
+        showBanner(`Ошибка связи с локальным сервером: ${err.message}`);
+      }
+    }
+
+    async function runOnDataset(name) {
+      if (state.busy) return;
+      showBanner("");
+      setBusy(true);
+      try {
+        const res = await fetch("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dataset_file: name, grayscale: grayscaleCheck.checked }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.error || "Не удалось выполнить распознавание.");
+          return;
+        }
+        state.current = data;
+        if (data.figures.length === 0) {
+          showBanner("Фигуры (круг, квадрат, шестиугольник) не обнаружены.", true);
+        }
+        renderAll();
+      } catch (err) {
+        showBanner(`Ошибка при запуске распознавания: ${err.message}`);
+      } finally {
+        setBusy(false);
+        renderControls();
+      }
+    }
+
+    async function runOnUpload(file) {
+      if (state.busy || !file) return;
+      showBanner("");
+      state.lastUploadedFile = file;
+      setBusy(true);
+      try {
+        const qs = new URLSearchParams({
+          filename: file.name || "upload.jpg",
+          grayscale: grayscaleCheck.checked ? "1" : "0",
+        });
+        const res = await fetch(`/api/run?${qs.toString()}`, {
+          method: "POST",
+          headers: { "Content-Type": file.type || "application/octet-stream" },
+          body: file,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.error || "Не удалось обработать загруженный файл.");
+          return;
+        }
+        state.current = data;
+        if (data.figures.length === 0) {
+          showBanner("Фигуры (круг, квадрат, шестиугольник) не обнаружены.", true);
+        }
+        renderAll();
+      } catch (err) {
+        showBanner(`Ошибка при загрузке файла: ${err.message}`);
+      } finally {
+        setBusy(false);
+        renderControls();
+      }
+    }
+
+    document.querySelectorAll("[data-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.tab = btn.dataset.tab;
+        renderControls();
+        renderStage();
+      });
+    });
+
+    document.querySelectorAll("[data-layout]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        state.layout = btn.dataset.layout;
+        renderControls();
+        renderStage();
+      });
+    });
+
+    rerunBtn.addEventListener("click", () => {
+      if (state.current?.dataset_file) {
+        runOnDataset(state.current.dataset_file);
+      } else if (state.lastUploadedFile) {
+        runOnUpload(state.lastUploadedFile);
+      }
+    });
+
+    fileInput.addEventListener("change", () => {
+      const f = fileInput.files?.[0];
+      fileInput.value = "";
+      if (f) runOnUpload(f);
+    });
+
+    ["dragenter", "dragover"].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+      });
+    });
+    dropzone.addEventListener("drop", (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) runOnUpload(f);
+    });
+
+    async function init() {
+      try {
+        const res = await fetch("/api/dataset");
+        const data = await res.json();
+        state.dataset = data.items || [];
+        renderSidebar();
+        if (state.dataset.length > 0) {
+          await selectDatasetFile(state.dataset[0].name);
+        } else {
+          currentNameEl.textContent = "Загрузите фото";
+          stageContentEl.innerHTML = '<div class="empty-pane">В папке ../датасет нет изображений. Загрузите файл слева.</div>';
+          renderTable();
+        }
+      } catch (err) {
+        showBanner(`Не удалось получить список датасета: ${err.message}`);
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
