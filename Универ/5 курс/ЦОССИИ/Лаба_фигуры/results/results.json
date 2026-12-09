@@ -541,21 +541,6 @@
    "cls": "circle",
    "cls_ru": "Круг",
    "center_original_px": [
-    999.9,
-    1992.9
-   ],
-   "S4": 0.038,
-   "S6": 0.02,
-   "template_iou": 0.974,
-   "template": "circle",
-   "model_support": 1.0,
-   "found_in_pass": 1,
-   "baseline_approxPolyDP": "circle"
-  },
-  {
-   "cls": "circle",
-   "cls_ru": "Круг",
-   "center_original_px": [
     516.5,
     912.4
    ],
@@ -581,6 +566,21 @@
    "model_support": 0.977,
    "found_in_pass": 1,
    "baseline_approxPolyDP": "square"
+  },
+  {
+   "cls": "circle",
+   "cls_ru": "Круг",
+   "center_original_px": [
+    998.6,
+    1996.0
+   ],
+   "S4": 0.083,
+   "S6": 0.098,
+   "template_iou": 0.976,
+   "template": "circle",
+   "model_support": 1.0,
+   "found_in_pass": 1,
+   "baseline_approxPolyDP": "circle"
   }
  ],
  "1695138157785.jpg": [

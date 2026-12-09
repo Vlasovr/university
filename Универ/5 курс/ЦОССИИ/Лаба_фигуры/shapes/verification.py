@@ -55,7 +55,7 @@ def frame_stats(feats) -> FrameStats:
         grad_median=float(np.median(feats.grad)),
         grad_thr=float(np.percentile(feats.grad, 80)),
         tex_thr=float(np.percentile(feats.tex_grad, 80)),
-        hp_median=float(np.median(feats.hp)) + 1e-6,  # +1e-6 исключает деление на ноль
+        hp_median=max(float(np.median(feats.hp)), 0.05),  # нижний порог гасит 1-ULP шум на идеально гладких PNG
     )
 
 
@@ -186,14 +186,22 @@ def objectness(r: Region, feats, st: FrameStats, ring: int = 5,
     return dict(t_in=t_in, t_out=t_out, contrast=contrast, edge=E, support=sup, over_frac=over_frac)
 
 
-def passes_objectness(o: dict) -> bool:
-    """Возвращает True, если гипотеза удовлетворяет всем четырём порогам объектности."""
-    return (
+def passes_objectness(o: dict, elongation: float | None = None) -> bool:
+    """Возвращает True, если гипотеза проходит текстурную ветку или ветку чёткого плоского контура."""
+    if o["over_frac"] > C.OVEREXPOSED_FRAC_MAX:
+        return False
+    textured = (
         o["contrast"] >= C.TEXTURE_CONTRAST_MIN
         and o["t_in"] <= C.INNER_TEXTURE_MAX
         and o["support"] >= C.EDGE_SUPPORT_MIN
-        and o["over_frac"] <= C.OVEREXPOSED_FRAC_MAX
     )
+    flat_sharp = (
+        o["edge"] >= C.SHARP_EDGE_MIN
+        and o["support"] >= C.SHARP_SUPPORT_MIN
+        and o["t_in"] <= C.SHARP_INNER_TEXTURE_MAX
+        and (elongation is None or elongation <= C.SHARP_ELONGATION_MAX)
+    )
+    return textured or flat_sharp
 
 
 def refine(r: Region, feats) -> Region:
@@ -266,7 +274,7 @@ def select(regions: list, feats, accepted_before=(), exclude=None, overexposed=N
             checked.append(r)
             continue
         r.info["obj"] = objectness(r, feats, st, exclude=exclude, overexposed=overexposed)
-        r.info["status"] = "ok" if passes_objectness(r.info["obj"]) else "объектность"
+        r.info["status"] = "ok" if passes_objectness(r.info["obj"], elongation=info.elongation) else "объектность"
         checked.append(r)
     valid = [r for r in checked if r.info["status"] == "ok"]
 
@@ -317,8 +325,7 @@ def select(regions: list, feats, accepted_before=(), exclude=None, overexposed=N
 
         # Повторно проверяем все критические критерии уже на уточнённой маске и подогнанной модели.
         if (sh.q < C.TEMPLATE_IOU_MIN or not sh.consistent
-                or rr.info["obj"]["t_in"] > C.INNER_TEXTURE_MAX
-                or rr.info["obj"]["over_frac"] > C.OVEREXPOSED_FRAC_MAX
+                or not passes_objectness(rr.info["obj"], elongation=sh.elongation)
                 or msup < C.MODEL_SUPPORT_MIN):
             r.info["status"] = "финальная проверка"
             r.info["final_reject"] = dict(
