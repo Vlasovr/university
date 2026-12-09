@@ -715,18 +715,18 @@ class StpDoc:
 
     def add_table(self, headers: list, rows: list, widths_cm: list[float], *,
                   caption: str | None = None, cont_caption: str | None = None,
-                  font_size: float = 12.0, header_size: float | None = None,
+                  font_size: float = 14.0, header_size: float | None = None,
                   align_cols: list | None = None,
                   note: str | None = None,
-                  top_bottom_pad: int = 34,
-                  lr_pad: int = 58,
+                  top_bottom_pad: int = 24,
+                  lr_pad: int = 36,
                   group_headers: list[tuple[str, int]] | None = None,
                   gap_after: bool = True,
                   keep_together: bool = False,
                   open_bottom: bool = False,
                   page_break_before: bool = False,
                   line_mult: float = 1.15):
-        """Строит таблицу по СТП 01-2024: Times New Roman 12 пт, чёрные рамки 0,5 пт, без заливки."""
+        """Строит таблицу по СТП 01-2024: Times New Roman 14 пт, чёрные рамки 0,5 пт, без заливки."""
         if caption:
             clean_cap = caption.rstrip(".")
             p_cap = self.add_p(
@@ -776,7 +776,7 @@ class StpDoc:
             pf.space_after = Pt(0)
             pf.first_line_indent = Cm(0)
             pf.left_indent = Cm(0)
-            pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
+            pf.line_spacing_rule = WD_LINE_SPACING.AT_LEAST
             pf.line_spacing = Pt(ln)
             pf.keep_with_next = keep_n
             suppress_hyphens(p)
@@ -827,8 +827,8 @@ class StpDoc:
             pf.space_before = Pt(0)
             pf.space_after = Pt(0)
             pf.first_line_indent = Cm(1.0)
-            pf.line_spacing_rule = WD_LINE_SPACING.EXACTLY
-            pf.line_spacing = Pt(round(font_size * 1.16, 1))
+            pf.line_spacing_rule = WD_LINE_SPACING.AT_LEAST
+            pf.line_spacing = Pt(round(font_size * 1.15, 1))
             suppress_hyphens(p)
             clean_note = note if note.startswith("Примечание") else f"Примечание – {note}"
             append_formatted(p, clean_note.rstrip("."), size=font_size)

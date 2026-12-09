@@ -324,11 +324,12 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
     doc.add_table(
         ["Исключённый метод", "Причина отказа"],
         avoid_rows,
-        [5.8, 10.7],
+        [5.6, 10.9],
         caption="Таблица 1.1 – Стандартные методы, исключённые из распознавания",
-        font_size=12.0,
+        font_size=14.0,
         align_cols=[L, L],
-        top_bottom_pad=32,
+        top_bottom_pad=24,
+        lr_pad=36,
         keep_together=True,
     )
 
@@ -355,13 +356,14 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
         ("1725544579789.jpg", "960×1280", "1 (0 / 1 / 0)", "Тетрадь в клетку, текст, ткань"),
     ]
     doc.add_table(
-        ["Имя файла", "Размер, пкс", "Число фигур*", "Особенности сцены"],
+        ["Имя файла", "Размер, пиксели", "Число фигур*", "Особенности сцены"],
         ds_rows,
-        [4.5, 2.7, 3.0, 6.3],
+        [4.5, 2.6, 2.9, 6.5],
         caption="Таблица 1.2 – Состав девяти уникальных фотографий набора данных",
-        font_size=12.0,
+        font_size=14.0,
         align_cols=[L, C, C, L],
-        top_bottom_pad=28,
+        top_bottom_pad=22,
+        lr_pad=32,
         note="В скобках указано распределение по классам: круги / квадраты / шестиугольники",
         keep_together=True,
     )
@@ -780,45 +782,27 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
             "модели, обнуляет фон <i>I</i> · <i>M</i>, строит отладочные панели и графики",
         ),
     ]
-    doc.add_table(
-        ["Модуль", "Основные функции", "Назначение и выполняемые операции"],
-        fn_rows_1,
-        [3.6, 4.4, 8.5],
-        caption="Таблица 3.1 – Описание рабочих модулей и функций программы",
-        font_size=12.0,
-        align_cols=[L, L, L],
-        top_bottom_pad=26,
-        lr_pad=50,
-        gap_after=False,
-        keep_together=True,
-        open_bottom=True,
-    )
-    doc.add_table(
-        ["Модуль", "Основные функции", "Назначение и выполняемые операции"],
-        fn_rows_2,
-        [3.6, 4.4, 8.5],
-        cont_caption="Продолжение таблицы 3.1",
-        font_size=12.0,
-        align_cols=[L, L, L],
-        top_bottom_pad=26,
-        lr_pad=50,
-        gap_after=False,
-        keep_together=True,
-        open_bottom=True,
-        page_break_before=True,
-    )
-    doc.add_table(
-        ["Модуль", "Основные функции", "Назначение и выполняемые операции"],
-        fn_rows_3,
-        [3.6, 4.4, 8.5],
-        cont_caption="Продолжение таблицы 3.1",
-        font_size=12.0,
-        align_cols=[L, L, L],
-        top_bottom_pad=26,
-        lr_pad=50,
-        keep_together=True,
-        page_break_before=True,
-    )
+    all_fn_rows = fn_rows_1 + fn_rows_2 + fn_rows_3
+    fn_chunks = [all_fn_rows[:6], all_fn_rows[6:11], all_fn_rows[11:]]
+    for c_idx, chunk in enumerate(fn_chunks):
+        is_first = c_idx == 0
+        is_last = c_idx == len(fn_chunks) - 1
+        doc.add_table(
+            ["Модуль", "Основные функции", "Назначение и выполняемые операции"],
+            chunk,
+            [3.8, 5.1, 7.6],
+            caption="Таблица 3.1 – Описание рабочих модулей и функций программы" if is_first else None,
+            cont_caption=None if is_first else "Продолжение таблицы 3.1",
+            font_size=14.0,
+            align_cols=[L, L, L],
+            top_bottom_pad=16,
+            lr_pad=28,
+            gap_after=is_last,
+            keep_together=True,
+            open_bottom=not is_last,
+            page_break_before=True,
+            line_mult=1.06,
+        )
 
     doc.add_h2("3.2", "Основные настраиваемые параметры алгоритма")
     doc.add_p(
@@ -858,31 +842,27 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
         ("REJECT_DISTANCE", "0,55", "Порог отбраковки в плоскости (<i>S</i>_{4}, <i>S</i>_{6})"),
         ("HARMONICS", "12", "Количество вычисляемых гармоник спектра"),
     ]
-    doc.add_table(
-        ["Параметр", "Значение", "Назначение"],
-        param_rows_1,
-        [5.6, 3.4, 7.5],
-        caption="Таблица 3.2 – Основные настраиваемые параметры алгоритма",
-        font_size=12.0,
-        align_cols=[L, C, L],
-        top_bottom_pad=24,
-        lr_pad=50,
-        gap_after=False,
-        keep_together=True,
-        open_bottom=True,
-    )
-    doc.add_table(
-        ["Параметр", "Значение", "Назначение"],
-        param_rows_2,
-        [5.6, 3.4, 7.5],
-        cont_caption="Продолжение таблицы 3.2",
-        font_size=12.0,
-        align_cols=[L, C, L],
-        top_bottom_pad=24,
-        lr_pad=50,
-        keep_together=True,
-        page_break_before=True,
-    )
+    all_param_rows = param_rows_1 + param_rows_2
+    param_chunks = [all_param_rows[:13], all_param_rows[13:]]
+    for c_idx, chunk in enumerate(param_chunks):
+        is_first = c_idx == 0
+        is_last = c_idx == len(param_chunks) - 1
+        doc.add_table(
+            ["Параметр", "Значение", "Назначение"],
+            chunk,
+            [7.1, 3.45, 5.95],
+            caption="Таблица 3.2 – Основные настраиваемые параметры алгоритма" if is_first else None,
+            cont_caption=None if is_first else "Продолжение таблицы 3.2",
+            font_size=14.0,
+            align_cols=[L, C, L],
+            top_bottom_pad=18,
+            lr_pad=22,
+            gap_after=is_last,
+            keep_together=True,
+            open_bottom=not is_last,
+            page_break_before=True,
+            line_mult=1.08,
+        )
 
     # ==================== РАЗДЕЛ 4 ====================
     doc.add_h1("4", "Результаты экспериментальных исследований", page_break=True)
@@ -961,12 +941,12 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
             "Поддержка",
         ],
         stat_rows,
-        [3.3, 1.6, 3.1, 3.1, 2.7, 2.7],
+        [3.55, 1.65, 2.9, 2.9, 2.75, 2.75],
         caption="Таблица 4.1 – Разброс признаков по 44 фигурам уникальных кадров",
-        font_size=12.0,
+        font_size=14.0,
         align_cols=[L, C, C, C, C, C],
-        top_bottom_pad=26,
-        lr_pad=36,
+        top_bottom_pad=20,
+        lr_pad=22,
         note="Для <i>S</i>_{4} и <i>S</i>_{6} указан диапазон от минимума до максимума, в скобках – среднее",
         keep_together=True,
     )
@@ -997,15 +977,16 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
     doc.add_table(
         ["Имя файла", "Гипотез", "1-й", "2-й", "итого", "Время, с", "Копия (MD5)"],
         run_rows,
-        [4.2, 1.85, 1.35, 1.35, 1.45, 2.05, 4.25],
+        [4.3, 2.05, 1.1, 1.1, 1.5, 2.15, 4.3],
         caption="Таблица 4.2 – Статистика обработки девяти уникальных кадров",
-        font_size=12.0,
+        font_size=14.0,
         align_cols=[L, C, C, C, C, C, C],
-        top_bottom_pad=22,
-        lr_pad=24,
+        top_bottom_pad=18,
+        lr_pad=16,
         group_headers=[("", 1), ("", 1), ("Найдено фигур", 3), ("", 1), ("", 1)],
         note="Сумма времени поиска составляет 78,8\u00a0с; полное время с сохранением изображений и графиков – 86,0\u00a0с",
         keep_together=True,
+        line_mult=1.10,
     )
     doc.add_p(
         "Итоговые подписанные фотографии сохранены в каталоге results/ и объединены на "
@@ -1057,15 +1038,16 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
             "сквозная",
         ],
         m_rows,
-        [5.5, 1.4, 1.9, 2.0, 1.7, 2.0, 2.0],
+        [4.45, 1.5, 2.05, 2.3, 2.0, 2.0, 2.2],
         caption="Таблица 4.3 – Сравнительные метрики обнаружения и классификации",
-        font_size=12.0,
+        font_size=14.0,
         align_cols=[L, C, C, C, C, C, C],
-        top_bottom_pad=26,
-        lr_pad=28,
+        top_bottom_pad=20,
+        lr_pad=18,
         group_headers=[("", 1), ("Количество фигур", 4), ("Точность", 2)],
         note="Знаком «*» отмечен базовый метод approxPolyDP на масках детектора АНСС",
         keep_together=True,
+        line_mult=1.10,
     )
     cm_rows = [
         ("Круг", "11", "0", "0", "0", "0"),
@@ -1076,14 +1058,15 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
     doc.add_table(
         ["Истинный класс", "круг", "квадрат", "шестиугольник", "не фигура", "пропущена"],
         cm_rows,
-        [3.6, 2.0, 2.2, 3.5, 2.6, 2.6],
+        [3.65, 1.55, 2.15, 3.45, 2.75, 2.95],
         caption="Таблица 4.4 – Матрица ошибок метода АНСС на 44 уникальных фигурах",
-        font_size=12.0,
+        font_size=14.0,
         align_cols=[L, C, C, C, C, C],
-        top_bottom_pad=26,
-        lr_pad=30,
+        top_bottom_pad=20,
+        lr_pad=18,
         group_headers=[("", 1), ("Результат классификации", 5)],
         keep_together=True,
+        line_mult=1.10,
     )
     doc.add_p(
         "Даже на готовых масках алгоритм Дугласа – Пекера (cv2.approxPolyDP с допуском "
@@ -1133,15 +1116,16 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
             "Отброшен" if is_glare else "Принята",
         ))
     doc.add_table(
-        ["Объект", "Центр, пкс", "Пересвет, %", "Без фильтра", "Полный метод"],
+        ["Объект", "Центр, пиксели", "Пересвет, %", "Без фильтра", "Полный метод"],
         ov_rows,
-        [4.5, 2.9, 2.7, 3.2, 3.2],
+        [4.45, 2.9, 2.75, 3.55, 2.85],
         caption="Таблица 4.5 – Результаты теста с синтетическими бликами",
-        font_size=12.0,
+        font_size=14.0,
         align_cols=[L, C, C, C, C],
-        top_bottom_pad=24,
-        lr_pad=32,
+        top_bottom_pad=18,
+        lr_pad=18,
         keep_together=True,
+        line_mult=1.10,
     )
     doc.add_p(
         "Устойчивость классификатора к наклону камеры, скруглению углов, шуму границы и "
@@ -1153,8 +1137,8 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
         os.path.join(RES, "stress_test.png"),
         "4.9",
         "Точность классификации на синтетических масках (120 масок на точку)",
-        width_cm=15.0,
-        max_height_cm=4.2,
+        width_cm=15.6,
+        max_height_cm=5.6,
     )
     st_summary = []
     for label, key, pick in [
@@ -1175,12 +1159,12 @@ def build_docx(out_path: str, page_map: dict[str, int] | None = None):
     doc.add_table(
         ["Исследуемый фактор", "Значение", "АНСС", "Без отбеливания", "approxPolyDP"],
         st_summary,
-        [5.4, 2.3, 2.1, 3.6, 3.1],
+        [5.6, 2.5, 2.0, 3.2, 3.2],
         caption="Таблица 4.6 – Ключевые результаты синтетического стресс-теста",
-        font_size=12.0,
+        font_size=14.0,
         align_cols=[L, C, C, C, C],
-        top_bottom_pad=14,
-        lr_pad=28,
+        top_bottom_pad=12,
+        lr_pad=22,
         line_mult=1.08,
         keep_together=True,
     )
@@ -1367,7 +1351,7 @@ def _run_normcontrol_check(docx_path: str):
         if num not in seen_refs:
             seen_refs.append(num)
     assert not found_sub, f"Найдены юникодные индексы: {sorted(found_sub)}"
-    assert min(tbl_sizes) >= 12.0, f"Слишком мелкий шрифт в таблицах: {sorted(tbl_sizes)}"
+    assert tbl_sizes == {14.0}, f"Шрифт в таблицах должен быть строго 14 pt: {sorted(tbl_sizes)}"
     assert seen_refs == [1, 2, 3, 4, 5, 6], f"Неверный порядок ссылок: {seen_refs}"
     print(
         f"НОРМОКОНТРОЛЬ СТП 01-2024: поля={margins} см | шрифты={sorted(fonts_used)} | "
