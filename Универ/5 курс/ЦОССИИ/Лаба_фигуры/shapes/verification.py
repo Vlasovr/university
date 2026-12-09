@@ -1,15 +1,18 @@
-"""Проверка гипотез: геометрия, «объектность» без цвета, NMS и уточнение границ.
+"""Верификация гипотез: фильтр формы, объектность без цвета, NMS, watershed и модель.
 
-Критерии «объектности» (все без цвета):
-  1. t_in <= INNER_TEXTURE_MAX - внутри фигуры поверхность глаже медианного фона.
-  2. contrast >= TEXTURE_CONTRAST_MIN - окружение не глаже внутренней области.
-  3. support >= EDGE_SUPPORT_MIN - контур лежит на направленном перепаде яркости ИЛИ
-     медианной текстуры («гладко | зернисто»).
-  4. over_frac <= OVEREXPOSED_FRAC_MAX - отбрасывает круглые блики вспышки на фоне,
-     которые после cv2.inpaint выглядят гладкими и имитируют «круг».
-
-После отбора: удаление вложенных деталей (петли «8», кольцо «0»), подавление перекрытий
-(NMS по IoU), итеративный маркерный watershed в узкой полосе и подгонка деформируемого шаблона.
+Каждая сгенерированная гипотеза проходит 4 последовательных этапа в функции select():
+  Этап 0. Фильтр геометрии (выпуклость, вытянутость, IoU шаблона, согласованность спектра)
+          и проверка четырёх критериев «объектности» без цвета:
+            1) t_in <= 0.65       -- внутренняя область глаже медианного фона;
+            2) contrast >= 1.2    -- внешнее кольцо фона не глаже внутренней области;
+            3) support >= 0.75    -- >= 75 % контура лежит на направленном перепаде
+                                     яркости ИЛИ медианной текстуры («гладко | зернисто»);
+            4) over_frac <= 0.35  -- <= 35 % площади были исходно пересвечены (Y >= 250),
+                                     что отбрасывает круглые блики на фоне после inpaint.
+  Этап 1. Удаление вложенных деталей (петли цифры «8», кольцо «0» < 35 % площади фигуры).
+  Этап 2. Жадное подавление перекрытий (NMS по убыванию IoU шаблона).
+  Этап 3. Уточнение контура маркерным watershed (до 3 итераций в узкой полосе),
+          подгонка деформируемого шаблона fitting.snap() и финальный контроль всех порогов.
 """
 from dataclasses import dataclass
 
@@ -25,25 +28,48 @@ from .symmetry import analyze
 
 @dataclass
 class FrameStats:
-    """Робастные нормировочные статистики по всему кадру (медианы и 80-е процентили)."""
-    grad_median: float   # медиана модуля градиента яркости
-    grad_thr: float      # 80-й процентиль градиента яркости (порог «сильного» перепада)
-    tex_thr: float       # 80-й процентиль градиента медианной текстуры
-    hp_median: float     # медиана высокочастотной энергии hp
+    """Робастные нормировочные статистики по всему рабочему кадру.
+
+    Поля:
+        grad_median: медиана модуля градиента яркости (нормировка силы края E).
+        grad_thr:    80-й процентиль градиента яркости (порог сильного перепада, канал 1).
+        tex_thr:     80-й процентиль градиента медианной текстуры (порог перепада, канал 2).
+        hp_median:   медиана ВЧ-энергии hp + 1e-6 (нормировка t_in и t_out под контраст сцены).
+    """
+    grad_median: float
+    grad_thr: float
+    tex_thr: float
+    hp_median: float
 
 
 def frame_stats(feats) -> FrameStats:
-    """Вычисляет адаптивные пороги и нормировки для текущего кадра."""
+    """Вычисляет адаптивные медианы и 80-е процентили по картам признаков кадра.
+
+    Параметры:
+        feats: объект PixelFeatures из features.compute().
+
+    Возвращает:
+        Экземпляр FrameStats с порогами, адаптированными к текущему кадру.
+    """
     return FrameStats(
         grad_median=float(np.median(feats.grad)),
         grad_thr=float(np.percentile(feats.grad, 80)),
         tex_thr=float(np.percentile(feats.tex_grad, 80)),
-        hp_median=float(np.median(feats.hp)) + 1e-6,              # +1e-6 против деления на ноль
+        hp_median=float(np.median(feats.hp)) + 1e-6,  # +1e-6 исключает деление на ноль
     )
 
 
 def edge_channels(feats, st: FrameStats, sl=None) -> list:
-    """Возвращает два канала границ: (модуль, угол, порог) для яркости и для текстуры."""
+    """Формирует список из двух каналов границ для локального окна sl или всего кадра.
+
+    Параметры:
+        feats: объект PixelFeatures.
+        st:    нормировочные статистики FrameStats.
+        sl:    опциональный кортеж срезов (slice_y, slice_x) или None для всего кадра.
+
+    Возвращает:
+        Список из двух кортежей (grad_mag, grad_angle, threshold): яркость и текстура.
+    """
     sl = sl if sl is not None else (slice(None), slice(None))
     return [
         (feats.grad[sl], feats.grad_angle[sl], st.grad_thr),
@@ -52,71 +78,116 @@ def edge_channels(feats, st: FrameStats, sl=None) -> list:
 
 
 def edge_support(mask: np.ndarray, channels: list, reach: int = 4) -> float:
-    """Доля точек внешнего контура маски, поддержанных перепадом в пределах +-reach px по нормали."""
+    """Вычисляет долю точек внешнего контура маски, поддержанных перепадом по нормали.
+
+    Чтобы касательные и нормали не дрожали от дискретной пиксельной сетки, координаты
+    замкнутой цепочки контура сглаживаются 1D-ядром Гаусса (13 точек, sigma = 3.0)
+    с циклическим дополнением концов.
+
+    Параметры:
+        mask:     локальная бинарная маска (h, w), uint8.
+        channels: список каналов границ из edge_channels() в том же локальном окне.
+        reach:    полуширина отрезка поиска максимума градиента вдоль нормали, пкс.
+
+    Возвращает:
+        Доля поддержанных точек контура в диапазоне [0.0, 1.0].
+    """
+    # Шаг 1. Извлекаем главный внешний контур; слишком короткие контуры (<20 точек) отвергаем.
     cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     if not cnts:
         return 0.0
     p = max(cnts, key=cv2.contourArea)[:, 0, :].astype(np.float64)
     if len(p) < 20:
         return 0.0
-    # Сглаживаем цепочку точек контура 1D-ядром Гаусса с циклическим замыканием,
-    # чтобы производная касательной не дрожала от дискретной сетки
+    # Шаг 2. Строим нормированное 1D-ядро Гаусса длиной 13 и циклически сглаживаем x(s) и y(s).
     k = np.exp(-0.5 * (np.arange(-6, 7) / 3.0) ** 2)
     k /= k.sum()
     ps = np.stack([np.convolve(np.r_[p[-6:, i], p[:, i], p[:6, i]], k, "valid") for i in range(2)], 1)
-    t = np.roll(ps, -2, 0) - np.roll(ps, 2, 0)                    # центральная разность -> касательная
+    # Шаг 3. Оцениваем касательную центральной разностью (шаг +-2) и поворачиваем на 90 град -> нормаль.
+    t = np.roll(ps, -2, 0) - np.roll(ps, 2, 0)
     t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9
-    n = np.stack([-t[:, 1], t[:, 0]], 1)                          # поворот касательной на 90 град -> нормаль
-    return support_at(ps[::2], n[::2], channels, reach)           # шаг 2 px ускоряет вдвое без потери точности
+    n = np.stack([-t[:, 1], t[:, 0]], 1)
+    # Шаг 4. Оцениваем поддержку в каждом втором пикселе (ускорение в 2 раза без потери точности).
+    return support_at(ps[::2], n[::2], channels, reach)
 
 
 def support_at(ps: np.ndarray, n: np.ndarray, channels: list, reach: int) -> float:
-    """Доля заданных точек ps с нормалями n, где хотя бы в одном канале есть сильный сонаправленный перепад."""
-    d = np.arange(-reach, reach + 1)                              # смещения вдоль нормали: -reach..+reach px
-    ok = np.zeros(len(ps), bool)                                  # флаг поддержки для каждой точки
+    """Вычисляет долю точек ps с нормалями n, где хотя бы в одном канале есть направленный край.
+
+    Точка считается поддержанной, если в отрезке [-reach, +reach] вдоль её нормали
+    максимум модуля градиента превышает порог (80-й процентиль кадра), а угол градиента
+    в точке максимума согласован с нормалью: |cos(angle_grad - angle_n)| > 0.7 (~45 град).
+
+    Параметры:
+        ps:       массив координат точек формы (M, 2), столбцы [x, y].
+        n:        массив единичных нормалей формы (M, 2).
+        channels: список кортежей (grad, angle, thr).
+        reach:    дальность поиска по нормали в обе стороны, пкс.
+
+    Возвращает:
+        Среднее значение булева флага поддержки (float в [0.0, 1.0]).
+    """
+    d = np.arange(-reach, reach + 1)                  # вектор смещений [-reach, ..., +reach]
+    ok = np.zeros(len(ps), bool)                      # накопленная маска поддержки (ИЛИ по каналам)
     idx = np.arange(len(ps))
     for grad, angle, thr in channels:
-        # Координаты отрезков поиска по нормали, обрезанные по границам массива
+        # Строим матрицу координат (M, 2*reach+1) всех точек отрезков поиска вдоль нормалей.
         xs = np.clip(np.round(ps[:, 0, None] + d[None] * n[:, 0, None]).astype(int), 0, grad.shape[1] - 1)
         ys = np.clip(np.round(ps[:, 1, None] + d[None] * n[:, 1, None]).astype(int), 0, grad.shape[0] - 1)
-        g = grad[ys, xs]                                          # значения градиента вдоль нормалей
-        j = np.argmax(g, axis=1)                                  # позиция максимума перепада
-        a = angle[ys[idx, j], xs[idx, j]]                         # угол градиента в точке максимума
-        # |cos(delta)| > 0.7 соответствует отклонению направления не более ~45 град
+        g = grad[ys, xs]                              # профили модуля градиента (M, 2*reach+1)
+        j = np.argmax(g, axis=1)                      # индекс максимума перепада для каждой точки
+        a = angle[ys[idx, j], xs[idx, j]]             # направление градиента в точке максимума
         aligned = np.abs(np.cos(a - np.arctan2(n[:, 1], n[:, 0]))) > 0.7
-        ok |= (g[idx, j] > thr) & aligned                         # логическое ИЛИ по каналам яркости и текстуры
+        ok |= (g[idx, j] > thr) & aligned             # логическое ИЛИ: яркость ИЛИ текстура
     return float(np.mean(ok))
 
 
 def objectness(r: Region, feats, st: FrameStats, ring: int = 5,
                exclude: np.ndarray | None = None, overexposed: np.ndarray | None = None) -> dict:
-    """Вычисляет признаки «объектности» гипотезы r в её локальной окрестности."""
+    """Вычисляет словарь признаков «объектности» гипотезы r в её локальном окне.
+
+    Параметры:
+        r:           проверяемая область Region.
+        feats:       объект PixelFeatures.
+        st:          нормировочные статистики FrameStats.
+        ring:        полуширина граничной полосы в пикселях (по умолчанию 5).
+        exclude:     маска уже найденных фигур 1-го прохода (исключается из кольца фона outer).
+        overexposed: бинарная маска исходно пересвеченных пикселей Y >= OVEREXPOSED_LEVEL.
+
+    Возвращает:
+        Словарь {'t_in', 't_out', 'contrast', 'edge', 'support', 'over_frac'}.
+    """
     H, W = feats.grad.shape
     L = max(H, W)
-    out_w = int(0.015 * L)                                        # ширина внешнего кольца фона (~24 px)
-    m, sl, _ = r.padded((H, W), ring + out_w + 4)                 # локальное окно с полями
+    out_w = int(0.015 * L)                            # ширина внешнего кольца фона (~24 пкс при L=1600)
+    # Шаг 1. Вырезаем локальное окно с запасом под внешнее кольцо фона.
+    m, sl, _ = r.padded((H, W), ring + out_w + 4)
     hp, grad = feats.hp[sl], feats.grad[sl]
-    band = cv2.dilate(m, disk(ring)) - cv2.erode(m, disk(ring))   # полоса вдоль границы
-    inner = cv2.erode(m, disk(max(2, int(0.01 * L))))             # внутренняя часть без краевого перехода
-    outer = cv2.dilate(m, disk(ring + out_w)) - cv2.dilate(m, disk(ring + 2))  # внешнее кольцо фона
+    # Шаг 2. Формируем три морфологические зоны: граница, внутренняя часть, внешнее кольцо.
+    band = cv2.dilate(m, disk(ring)) - cv2.erode(m, disk(ring))
+    inner = cv2.erode(m, disk(max(2, int(0.01 * L)))) # отступаем внутрь (~16 пкс), исключая сам край
+    outer = cv2.dilate(m, disk(ring + out_w)) - cv2.dilate(m, disk(ring + 2))
+    # Шаг 3. Во 2-м проходе убираем из кольца фона пиксели уже принятых соседних фигур,
+    # чтобы гладкий пластик соседа не занижал оценку текстуры фона t_out.
     if exclude is not None:
-        # Во втором проходе уже найденные соседние фигуры - не фон: исключаем их из outer
         ex = exclude[sl] > 0
         if (outer.astype(bool) & ~ex).sum() > 0.2 * outer.sum():
             outer = (outer.astype(bool) & ~ex).astype(np.uint8)
-    # Медиана по области устойчива к тонким линиям цифр внутри плитки
+    # Шаг 4. Считаем нормированные медианы ВЧ-энергии (медиана устойчива к линиям цифр внутри плитки).
     t_in = float(np.median(hp[inner > 0]) / st.hp_median) if inner.any() else 9.0
     t_out = float(np.median(hp[outer > 0]) / st.hp_median)
     E = float(np.percentile(grad[band > 0], 75) / max(st.grad_median, 1e-6))
+    # Шаг 5. Двухканальная поддержка контура (яркость ИЛИ медианная текстура).
     sup = edge_support(m, edge_channels(feats, st, sl), reach=max(4, int(0.005 * L)))
-    # Доля исходно пересвеченных пикселей (отсекает гладко залитые inpaint-ом блики на фоне)
+    # Шаг 6. Доля исходно пересвеченных пикселей (защита от ложных «кругов» на месте блика).
     over_frac = float((overexposed[sl][m > 0] > 0).mean()) if overexposed is not None and m.any() else 0.0
+    # Шаг 7. Регуляризованный текстурный контраст (TEXTURE_FLOOR = 0.1 исключает деление на 0).
     contrast = (t_out + C.TEXTURE_FLOOR) / (t_in + C.TEXTURE_FLOOR)
     return dict(t_in=t_in, t_out=t_out, contrast=contrast, edge=E, support=sup, over_frac=over_frac)
 
 
 def passes_objectness(o: dict) -> bool:
-    """Проверяет, удовлетворяет ли гипотеза всем четырём порогам объектности."""
+    """Возвращает True, если гипотеза удовлетворяет всем четырём порогам объектности."""
     return (
         o["contrast"] >= C.TEXTURE_CONTRAST_MIN
         and o["t_in"] <= C.INNER_TEXTURE_MAX
@@ -126,47 +197,66 @@ def passes_objectness(o: dict) -> bool:
 
 
 def refine(r: Region, feats) -> Region:
-    """Уточняет контур гипотезы маркерным watershed (лекции 5, 7) в узкой полосе градиента.
+    """Уточняет контур области маркерной сегментацией по водоразделам (watershed).
 
-    Ограничение полосой +-2*rad не даёт водоразделу уйти внутрь по линиям цифр или наружу по фону.
+    Водораздел запускается строго в узкой полосе шириной [-rad, +2*rad] вокруг текущей
+    границы (~6..12 пкс), поэтому контур притягивается к точному гребню градиента
+    и не может «провалиться» внутрь по линиям цифр или расползтись по фону.
+
+    Параметры:
+        r:     исходная область Region.
+        feats: объект PixelFeatures (используется карта feats.grad).
+
+    Возвращает:
+        Уточнённый Region (с суффиксом '+ws') либо исходный r, если область схлопнулась (<50 %).
     """
     H, W = feats.grad.shape
-    rad = max(3, int(0.004 * max(H, W)))                          # полуширина полосы (~6 px)
+    rad = max(3, int(0.004 * max(H, W)))              # полуширина неизвестной полосы (~6 пкс)
     m, sl, (x0, y0) = r.padded((H, W), 4 * rad)
     g = feats.grad[sl]
-    mk = np.zeros(m.shape, np.int32)                              # 0 - неизвестная зона (полоса границы)
-    mk[cv2.dilate(m, disk(2 * rad)) == 0] = 1                     # маркер 1: гарантированный фон
-    mk[cv2.erode(m, disk(rad)) > 0] = 2                           # маркер 2: гарантированный объект
-    # cv2.watershed требует 3-канальное 8-битное изображение рельефа
+    # Шаг 1. Размечаем маркеры: 0 -- полоса поиска, 1 -- гарантированный фон, 2 -- гарантированный объект.
+    mk = np.zeros(m.shape, np.int32)
+    mk[cv2.dilate(m, disk(2 * rad)) == 0] = 1
+    mk[cv2.erode(m, disk(rad)) > 0] = 2
+    # Шаг 2. Нормируем рельеф градиента по 99.5-му процентилю в 8-битный 3-канальный BGR (требование OpenCV).
     g8 = np.clip(g / (np.percentile(feats.grad, 99.5) + 1e-9) * 255, 0, 255).astype(np.uint8)
     ws = cv2.watershed(cv2.cvtColor(g8, cv2.COLOR_GRAY2BGR), mk)
+    # Шаг 3. Извлекаем уточнённую маску (метка 2), сглаживаем бахрому и заливаем дыры.
     out = fill_holes(cv2.morphologyEx((ws == 2).astype(np.uint8), cv2.MORPH_OPEN, disk(2)))
-    if out.sum() < 0.5 * r.area:                                  # защита от схлопывания области
+    if out.sum() < 0.5 * r.area:                      # защита от вырождения/схлопывания маски
         return r
     rr = Region.from_full(out, r.source + "+ws")
-    rr.x += x0                                                    # перевод смещения в координаты кадра
+    rr.x += x0                                        # переводим смещение окна обратно в координаты кадра
     rr.y += y0
     return rr
 
 
 def evaluate(r: Region, feats, st: FrameStats, exclude=None, overexposed=None) -> Region:
-    """Пересчитывает геометрию и объектность области и сохраняет их в r.info."""
+    """Пересчитывает и записывает в r.info геометрию ('shape') и объектность ('obj')."""
     r.info["shape"] = analyze(r.mask)
     r.info["obj"] = objectness(r, feats, st, exclude=exclude, overexposed=overexposed)
     return r
 
 
 def select(regions: list, feats, accepted_before=(), exclude=None, overexposed=None):
-    """Отбирает достоверные фигуры из списка гипотез.
+    """Отбирает достоверные геометрические фигуры из списка кандидатов одного прохода.
 
-    Возвращает кортеж (final_figures, all_checked_hypotheses).
-    accepted_before - фигуры 1-го прохода (исключают перекрытие во 2-м проходе),
-    exclude - их маска (не считается фоном при расчёте текстурного контраста),
-    overexposed - маска насыщенных пикселей Y >= OVEREXPOSED_LEVEL.
+    Параметры:
+        regions:         список гипотез Region из hypotheses.generate() или hypotheses.residual().
+        feats:           объект PixelFeatures текущего кадра.
+        accepted_before: кортеж/список фигур 1-го прохода (участвуют в NMS во 2-м проходе).
+        exclude:         маска фигур 1-го прохода (исключается из кольца фона outer).
+        overexposed:     маска пересветов (Y >= 250) или None (в абляции без фильтра бликов).
+
+    Возвращает:
+        Кортеж (final, checked):
+            final   -- список принятых и уточнённых областей Region;
+            checked -- список всех проверенных гипотез с полем info['status'] (для графиков).
     """
     st = frame_stats(feats)
     checked = []
-    # Этап 0: фильтрация по форме (выпуклость, вытянутость, IoU, согласованность спектра) и объектности
+
+    # Этап 0. Первичная фильтрация по форме (быстро) и по объектности (только для прошедших форму).
     for r in regions:
         info = analyze(r.mask)
         r.info["shape"] = info
@@ -180,8 +270,8 @@ def select(regions: list, feats, accepted_before=(), exclude=None, overexposed=N
         checked.append(r)
     valid = [r for r in checked if r.info["status"] == "ok"]
 
-    # Этап 1: удаление вложенных деталей (петли цифры «8», кольцо «0»)
-    # Если гипотеза на >=80 % лежит внутри заметно большей валидной гипотезы, это деталь
+    # Этап 1. Удаление вложенных деталей (например, внутренних петель цифр «8» и «0»).
+    # Маленькая гипотеза (<35 % площади охватывающей) с перекрытием >=80 % объявляется деталью.
     strong = list(valid)
     kept = []
     for r in valid:
@@ -191,7 +281,8 @@ def select(regions: list, feats, accepted_before=(), exclude=None, overexposed=N
         else:
             kept.append(r)
 
-    # Этап 2: жадное подавление перекрытий (NMS) - побеждает гипотеза с наибольшим IoU к шаблону
+    # Этап 2. Жадное подавление перекрытий (NMS): сортируем по убыванию IoU шаблона.
+    # Если новая гипотеза пересекается с уже принятой более чем на 20 % площади меньшей -- отбрасываем.
     kept.sort(key=lambda r: -r.info["shape"].q)
     accepted = []
     for r in kept:
@@ -200,27 +291,31 @@ def select(regions: list, feats, accepted_before=(), exclude=None, overexposed=N
             continue
         accepted.append(r)
 
-    # Этап 3: уточнение границы (до 3 шагов watershed), подгонка идеальной модели и финальная проверка
+    # Этап 3. Уточнение границ (до 3 шагов watershed), подгонка идеальной модели и финальный контроль.
     final = []
     for r in accepted:
         rr = r
         for _ in range(3):
             cand = evaluate(refine(rr, feats), feats, st, exclude, overexposed)
             if cand.info["shape"].q <= rr.info["shape"].q + 0.002 and rr is not r:
-                break                                             # рост IoU остановился
+                break                                 # прирост IoU исчерпан -- останавливаемся
             if cand.info["shape"].q < r.info["shape"].q - 0.02:
-                break                                             # watershed ухудшил форму - откатываемся
+                break                                 # watershed ухудшил форму >0.02 -- откатываемся
             rr = cand
         if rr is r:
             rr = evaluate(r, feats, st, exclude, overexposed)
+
         sh = rr.info["shape"]
-        # Подгоняем идеальный шаблон (деформируемый шаблон) к перепадам яркости
+        # Переводим вершины лучшего шаблона в глобальные координаты кадра и подгоняем к градиентам.
         model = sh.templates[sh.best] + [rr.x, rr.y]
         model = fitting.snap(model, feats.grad, feats.grad_angle)
         mp, mn = fitting.densify(model)
-        msup = support_at(mp, mn, edge_channels(feats, st), reach=3)  # поддержка модели в 2 каналах
+        # Проверяем, какая доля границы подогнанной модели лежит на перепаде (яркость ИЛИ текстура).
+        msup = support_at(mp, mn, edge_channels(feats, st), reach=3)
         rr.info["model"] = model
         rr.info["model_support"] = msup
+
+        # Повторно проверяем все критические критерии уже на уточнённой маске и подогнанной модели.
         if (sh.q < C.TEMPLATE_IOU_MIN or not sh.consistent
                 or rr.info["obj"]["t_in"] > C.INNER_TEXTURE_MAX
                 or rr.info["obj"]["over_frac"] > C.OVEREXPOSED_FRAC_MAX

@@ -1,7 +1,9 @@
-"""Количественная оценка качества по ручной разметке (лекция 13).
+"""Количественная оценка качества обнаружения и классификации по ручной разметке.
 
-Считает метрики обнаружения (precision, recall), точность классификации найденных
-объектов, сквозную точность и матрицу ошибок (строки - истина, столбцы - ответ метода).
+Сопоставляет найденные области с контрольными центрами из labels.json по правилу
+«центр внутри маски» (однозначное соответствие 1-к-1), формирует матрицу ошибок
+(строки -- истина, столбцы -- ответ метода) и вычисляет precision, recall, точность
+классификации найденных фигур и сквозную точность (end-to-end).
 """
 import json
 
@@ -9,21 +11,29 @@ import numpy as np
 
 from . import config as C
 
-# Заголовки строк (истина) и столбцов (ответ алгоритма) матрицы ошибок
-ROW_NAMES = list(C.CLASSES) + ["фон"]                    # строка «фон» собирает ложные срабатывания
+# Имена строк (истинный класс + «фон» для ложных срабатываний) и столбцов матрицы ошибок.
+ROW_NAMES = list(C.CLASSES) + ["фон"]
 COL_NAMES = list(C.CLASSES) + ["не фигура", "пропущена"]
 
 
 def load_labels(path: str):
-    """Читает JSON с ручной разметкой и разворачивает записи для файлов-дубликатов.
+    """Загружает ручную разметку из JSON и наследует записи для файлов-дубликатов.
 
-    Если рабочий размер C.WORK_SIZE отличается от work_size в файле разметки,
-    координаты центров автоматически масштабируются под текущий рабочий кадр.
+    Если параметр C.WORK_SIZE отличается от базового work_size, указанного в JSON,
+    координаты центров (x, y) автоматически пересчитываются с коэффициентом ratio.
+
+    Параметры:
+        path: путь к файлу labels.json.
+
+    Возвращает:
+        Кортеж (figs, dups):
+            figs -- словарь {имя_файла: [[cls, x, y], ...]} в текущих рабочих координатах;
+            dups -- словарь {имя_дубликата: имя_оригинала} из секции '_duplicates'.
     """
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
-    src_size = float(data.get("work_size", C.WORK_SIZE))          # базовый размер кадра в разметке
-    ratio = C.WORK_SIZE / src_size                                # 1.0 при стандартном WORK_SIZE = 1600
+    src_size = float(data.get("work_size", C.WORK_SIZE))
+    ratio = C.WORK_SIZE / src_size                    # равен 1.0 при WORK_SIZE == 1600
     figs = {
         name: [[cls, x * ratio, y * ratio] for cls, x, y in items]
         for name, items in data["figures"].items()
@@ -31,46 +41,67 @@ def load_labels(path: str):
     dups = data.get("_duplicates", {})
     for dup, orig in dups.items():
         if orig in figs:
-            figs[dup] = figs[orig]                                # дубликаты наследуют разметку оригинала
+            figs[dup] = figs[orig]                    # дубликат получает разметку своего оригинала
     return figs, dups
 
 
 def match(gt: list, detections: list, labels: list):
-    """Сопоставляет разметку gt = [(cls, x, y)] с найденными областями (detections, labels).
+    """Сопоставляет разметку одного кадра с обнаруженными областями (1-к-1).
 
-    Фигура считается найденной, если её размеченный центр (x, y) попадает внутрь
-    бинарной маски обнаруженной области (жадное однозначное сопоставление 1-к-1).
-    Возвращает (pairs, missed, false_positives).
+    Фигура из gt считается найденной (True Positive), если её размеченный центр (x, y)
+    попадает внутрь ненулевого пикселя ещё не использованной бинарной маски r.
+
+    Параметры:
+        gt:         список контрольных записей [[cls, x, y], ...].
+        detections: список найденных областей Region.
+        labels:     список предсказанных меток классов той же длины, что и detections.
+
+    Возвращает:
+        Кортеж (pairs, missed, false_pos):
+            pairs     -- список пар (истинный_класс, предсказанный_класс) для TP;
+            missed    -- список истинных классов пропущенных фигур (FN);
+            false_pos -- список предсказанных классов лишних срабатываний (FP).
     """
-    used = set()                                                  # индексы уже сопоставленных детекций
+    used = set()                                      # индексы уже занятых детекций (запрет двойного матча)
     pairs, missed = [], []
     for cls, x, y in gt:
         hit = None
         for k, r in enumerate(detections):
             if k in used:
                 continue
-            xi, yi = int(round(x)) - r.x, int(round(y)) - r.y     # перевод в локальные координаты маски r
+            # Переводим глобальные координаты центра (x, y) в локальные координаты вырезки r.
+            xi, yi = int(round(x)) - r.x, int(round(y)) - r.y
             if 0 <= yi < r.mask.shape[0] and 0 <= xi < r.mask.shape[1] and r.mask[yi, xi]:
                 hit = k
                 break
         if hit is None:
-            missed.append(cls)                                    # пропуск (False Negative)
+            missed.append(cls)                        # центр не попал ни в одну маску -> пропуск (FN)
         else:
             used.add(hit)
-            pairs.append((cls, labels[hit]))                      # совпадение (True Positive) + пара классов
-    false_pos = [labels[k] for k in range(len(detections)) if k not in used]  # лишние детекции (FP)
+            pairs.append((cls, labels[hit]))          # совпадение (TP) + пара классов
+    false_pos = [labels[k] for k in range(len(detections)) if k not in used]
     return pairs, missed, false_pos
 
 
 def confusion(per_image: list) -> np.ndarray:
-    """Строит матрицу ошибок по списку результатов match() для каждого кадра."""
+    """Агрегирует матрицу ошибок (4x5) по списку результатов match() для набора кадров.
+
+    Параметры:
+        per_image: список кортежей (pairs, missed, false_pos).
+
+    Возвращает:
+        Целочисленная матрица M формы (len(ROW_NAMES), len(COL_NAMES)).
+    """
     M = np.zeros((len(ROW_NAMES), len(COL_NAMES)), int)
     for pairs, missed, fps in per_image:
+        # Найденные фигуры (TP): ячейка [истина, предсказание].
         for t, p in pairs:
             col = COL_NAMES.index(p) if p in C.CLASSES else COL_NAMES.index("не фигура")
             M[ROW_NAMES.index(t), col] += 1
+        # Пропущенные фигуры (FN): столбец «пропущена».
         for t in missed:
             M[ROW_NAMES.index(t), COL_NAMES.index("пропущена")] += 1
+        # Ложные срабатывания (FP): строка «фон».
         for p in fps:
             col = COL_NAMES.index(p) if p in C.CLASSES else COL_NAMES.index("не фигура")
             M[ROW_NAMES.index("фон"), col] += 1
@@ -78,7 +109,16 @@ def confusion(per_image: list) -> np.ndarray:
 
 
 def summarize(per_image: list) -> dict:
-    """Агрегирует TP, FN, FP, precision, recall, accuracy и сквозную точность."""
+    """Вычисляет сводные метрики обнаружения и классификации по набору кадров.
+
+    Параметры:
+        per_image: список кортежей (pairs, missed, false_pos) из match().
+
+    Возвращает:
+        Словарь с полями figures, found (TP), missed (FN), false_positives (FP),
+        precision = TP/(TP+FP), recall = TP/(TP+FN), class_accuracy = correct/TP,
+        end_to_end = correct/(TP+FN+FP).
+    """
     tp = sum(len(p) for p, _, _ in per_image)
     fn = sum(len(m) for _, m, _ in per_image)
     fp = sum(len(f) for _, _, f in per_image)
@@ -89,15 +129,24 @@ def summarize(per_image: list) -> dict:
         found=tp,
         missed=fn,
         false_positives=fp,
-        precision=tp / max(tp + fp, 1),                           # доля истинных среди всех срабатываний
-        recall=tp / max(total_gt, 1),                             # доля найденных среди всех реальных фигур
-        class_accuracy=correct / max(tp, 1),                      # точность класса среди найденных
-        end_to_end=correct / max(total_gt + fp, 1),               # сквозная точность (с учётом FN и FP)
+        precision=tp / max(tp + fp, 1),
+        recall=tp / max(total_gt, 1),
+        class_accuracy=correct / max(tp, 1),
+        end_to_end=correct / max(total_gt + fp, 1),
     )
 
 
 def to_markdown(title: str, summary: dict, M: np.ndarray) -> str:
-    """Форматирует сводку метрик и матрицу ошибок в Markdown-раздел."""
+    """Форматирует сводку метрик и матрицу ошибок в блок текста Markdown.
+
+    Параметры:
+        title:   заголовок подраздела (например, 'Уникальные кадры: наш метод').
+        summary: словарь метрик из summarize().
+        M:       матрица ошибок из confusion().
+
+    Возвращает:
+        Готовая строка Markdown для записи в results/metrics.md.
+    """
     lines = [
         f"### {title}",
         "",

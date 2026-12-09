@@ -1,5 +1,13 @@
 """Точка входа CLI: поиск и распознавание кругов, квадратов и шестиугольников без цвета.
 
+Выполняет полный пакетный (или одиночный) цикл обработки:
+  1. Поиск входных изображений и дедупликация точных копий по MD5-хешу.
+  2. Двухпроходное обнаружение фигур на каждом уникальном кадре (pipeline.detect).
+  3. Совместная неконтролируемая классификация k-средних (K=3) в плоскости (S_4, S_6).
+  4. Сохранение подписанных фото (results/), очищенных фото без фона (results/no_bg/),
+     отладочных панелей/спектров (results/debug/), сводных графиков и results.json.
+  5. Сверка с ручной разметкой labels.json и экспорт отчёта метрик results/metrics.md.
+
 Примеры запуска:
     python main.py                                    # папка ../датасет -> results/
     python main.py --input фото.jpg --output out      # один файл
@@ -21,12 +29,23 @@ from shapes import visualization as V
 from shapes.classifier import classify
 from shapes.pipeline import detect
 
-ROOT = os.path.dirname(os.path.abspath(__file__))                 # корень проекта Лаба_фигуры/
-EXT = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff")          # поддерживаемые расширения
+ROOT = os.path.dirname(os.path.abspath(__file__))     # абсолютный путь к каталогу Лаба_фигуры/
+EXT = (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff")  # поддерживаемые расширения изображений
 
 
 def list_images(inp: str) -> list:
-    """Возвращает отсортированный список путей к изображениям (оригиналы без '(1)' идут первыми)."""
+    """Возвращает отсортированный список путей к входным изображениям.
+
+    Если передан каталог, отбираются файлы с поддерживаемыми расширениями;
+    оригиналы без суффикса ' (' (например, ' (1)') ставятся перед копиями.
+    Если передан путь к одному файлу, возвращается список из одного элемента.
+
+    Параметры:
+        inp: путь к файлу или папке с фотографиями.
+
+    Возвращает:
+        Список путей к файлам изображений.
+    """
     if os.path.isdir(inp):
         paths = [p for p in glob.glob(os.path.join(inp, "*")) if p.lower().endswith(EXT)]
         return sorted(paths, key=lambda p: (" (" in os.path.basename(p), os.path.basename(p)))
@@ -34,16 +53,35 @@ def list_images(inp: str) -> list:
 
 
 def md5(path: str) -> str:
-    """Вычисляет MD5-хеш файла по частям (для пропуска повторной обработки точных копий)."""
+    """Вычисляет MD5-хеш файла потоковым чтением блоками по 1 МБ.
+
+    Используется для выявления побайтово совпадающих копий изображений,
+    чтобы не выполнять дорогостоящий detect() дважды на одном и том же фото.
+
+    Параметры:
+        path: путь к файлу на диске.
+
+    Возвращает:
+        Шестнадцатеричная строка MD5 длиной 32 символа.
+    """
     h = hashlib.md5()
     with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):          # читаем блоками по 1 МБ
+        for chunk in iter(lambda: f.read(1 << 20), b""):  # 1 << 20 == 1 048 576 байт (1 МБ)
             h.update(chunk)
     return h.hexdigest()
 
 
 def save_jpg(path: str, bgr, quality: int = 92):
-    """Сохраняет BGR-изображение в JPEG с поддержкой кириллицы в пути и проверкой ошибки."""
+    """Кодирует и сохраняет BGR-изображение в JPEG с поддержкой кириллицы в пути.
+
+    Параметры:
+        path:    выходной путь файла .jpg.
+        bgr:     изображение формы (H, W, 3), uint8, порядок каналов BGR.
+        quality: качество сжатия JPEG в диапазоне 0..100 (по умолчанию 92).
+
+    Исключения:
+        OSError: если кодирование cv2.imencode завершилось неуспешно.
+    """
     ok, buf = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, quality])
     if not ok:
         raise OSError(f"не удалось закодировать JPEG: {path}")
@@ -51,7 +89,8 @@ def save_jpg(path: str, bgr, quality: int = 92):
 
 
 def main():
-    # Разбор аргументов командной строки
+    """Разбирает аргументы CLI и последовательно выполняет все 4 шага обработки."""
+    # Шаг 0. Разбор аргументов командной строки и подготовка выходных директорий.
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--input", default=os.path.join(ROOT, "..", "датасет"), help="файл или папка с фото")
     ap.add_argument("--output", default=os.path.join(ROOT, "results"), help="папка для результатов")
@@ -63,32 +102,32 @@ def main():
     if not files:
         sys.exit(f"нет изображений в {args.input}")
 
-    # Создаём выходные папки: подписанные фото, фото без фона, отладка
     out = V.ensure_dir(args.output)
     no_bg_dir = V.ensure_dir(os.path.join(out, "no_bg"))
     dbg = V.ensure_dir(os.path.join(out, "debug")) if not args.no_debug else None
 
-    # Шаг 1. Обнаружение фигур (побайтовые копии кешируются по MD5 и считаются один раз)
+    # Шаг 1. Обнаружение фигур на каждом уникальном файле (копии переиспользуют кеш по MD5).
     by_hash, dets, first_of = {}, {}, {}
     t0 = time.time()
     for path in files:
         name = os.path.basename(path)
         h = md5(path)
         if h in by_hash:
-            dets[name] = by_hash[h]
+            dets[name] = by_hash[h]                   # ссылка на уже вычисленный Detection
             print(f"{name}: копия {first_of[h]}")
             continue
         d = detect(path, keep_maps=not args.no_debug)
         by_hash[h], first_of[h], dets[name] = d, name, d
         print(f"{name}: гипотез {d.n_hypotheses}, фигур {len(d.figures)}, {d.seconds:.1f} c")
 
-    # Шаг 2. Неконтролируемая классификация: k-средних (K=3) по всем найденным фигурам сразу
+    # Шаг 2. Неконтролируемая классификация k-средних (K=3) сразу по всем уникальным фигурам.
+    # Дубликаты намеренно не попадают в выборку k-means, чтобы не искажать веса кластеров.
     unique = list(by_hash.values())
     all_regions = [r for d in unique for r in d.figures]
     cls = classify(all_regions)
     label_of = {id(r): lab for r, lab in zip(all_regions, cls.labels)}
 
-    # Шаг 3. Сохранение подписанных фото, версий без фона (I * M) и JSON-отчёта
+    # Шаг 3. Сохранение подписанных фото, версий без фона (I * M) и машиночитаемого results.json.
     results = {}
     for name, d in dets.items():
         labs = [label_of[id(r)] for r in d.figures]
@@ -101,6 +140,7 @@ def main():
             results[name].append(dict(
                 cls=lab,
                 cls_ru=C.CLASS_NAMES_RU.get(lab, lab),
+                # Пересчитываем центр из рабочего кадра обратно в пиксели исходного фото.
                 center_original_px=[round(cx / d.prepared.scale, 1), round(cy / d.prepared.scale, 1)],
                 S4=round(float(s.S[3]), 3),
                 S6=round(float(s.S[5]), 3),
@@ -111,7 +151,7 @@ def main():
                 baseline_approxPolyDP=baseline.classify_mask(r.mask),  # только для сравнения
             ))
 
-    # Отладочные 8-шаговые панели и столбчатые спектры для каждого уникального кадра
+    # Отладочные 8-шаговые панели и спектры S_1..S_12 строятся по одному разу на уникальный кадр.
     for d in unique:
         name = os.path.basename(d.file)
         labs = [label_of[id(r)] for r in d.figures]
@@ -120,7 +160,7 @@ def main():
             V.debug_panel(d, labs, os.path.join(dbg, f"{stem}_этапы.png"))
             V.spectra_panel(d, labs, os.path.join(dbg, f"{stem}_спектры.png"))
 
-    # Сводные графики по всему запуску: кластеры (S4, S6), отбор по объектности, пример отбеливания
+    # Сводные графики по всему запуску: кластеры (S_4, S_6), отбор по объектности, пример отбеливания.
     V.scatter_classes(cls, os.path.join(out, "scatter.png"))
     V.objectness_plot(unique, os.path.join(out, "objectness.png"))
     sq = [r for r, l in zip(all_regions, cls.labels) if l == "square"]
@@ -129,7 +169,7 @@ def main():
     with open(os.path.join(out, "results.json"), "w", encoding="utf-8") as f:
         json.dump(results, f, ensure_ascii=False, indent=1)
 
-    # Шаг 4. Метрики качества по ручной разметке (если файл разметки существует)
+    # Шаг 4. Расчёт количественных метрик качества (если заданный файл разметки существует).
     if os.path.exists(args.labels):
         gt_all, dups = evaluation.load_labels(args.labels)
         md = [
@@ -139,6 +179,7 @@ def main():
             f"({len(unique)} уникальных).",
             "",
         ]
+        # Отдельно оцениваем 9 уникальных кадров и полный комплект из 11 файлов с копиями.
         groups = (
             ("Уникальные кадры", [n for n in dets if n not in dups]),
             ("Все файлы (включая копии)", list(dets)),
