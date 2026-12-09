@@ -12,7 +12,8 @@ DATA = os.path.join(os.path.dirname(__file__), "..", "..", "датасет")
 OUT = os.environ.get("OUT", "/tmp/shapes_debug")
 os.makedirs(OUT, exist_ok=True)
 
-for name in sys.argv[1:]:
+names = sys.argv[1:] or ["1695128011374.jpg"]
+for name in names:
     d = detect(os.path.join(DATA, name))
     print(f"\n{name}: {d.n_hypotheses} гипотез, {len(d.figures)} фигур, {d.seconds:.1f} c")
     vis = d.prepared.bgr.copy()

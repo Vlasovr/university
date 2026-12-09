@@ -12,7 +12,11 @@ from shapes.symmetry import analyze  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(__file__), "..", "..", "датасет")
 OUT = os.environ.get("OUT", "/tmp/shapes_debug")
-name, x0, y0, x1, y1 = sys.argv[1], *map(int, sys.argv[2:6])
+os.makedirs(OUT, exist_ok=True)
+if len(sys.argv) >= 6:
+    name, x0, y0, x1, y1 = sys.argv[1], *map(int, sys.argv[2:6])
+else:
+    name, x0, y0, x1, y1 = "1695128011374.jpg", 380, 20, 600, 230
 prep = preprocessing.prepare(preprocessing.load(os.path.join(DATA, name)))
 feats = features.compute(prep.luma, prep.flat)
 regions, _, piece_masks = hypotheses.generate(feats.stack)
@@ -57,6 +61,8 @@ st2 = verification.frame_stats(feats)
 for q, r, s, o in rows[:2]:
     rr = verification.evaluate(verification.refine(r, feats), feats, st2, ex)
     print("refined:", f"q={rr.info['shape'].q:.3f} cons={rr.info['shape'].consistent} tin={rr.info['obj']['t_in']:.2f} el={rr.info['shape'].elongation:.2f}")
+if not rows:
+    sys.exit(0)
 vis2 = prep.bgr.copy()
 r0 = rows[0][1]
 cv2.drawContours(vis2, [r0.contour()], -1, (0, 0, 255), 1)

@@ -10,7 +10,11 @@ from shapes.symmetry import analyze  # noqa: E402
 
 DATA = os.path.join(os.path.dirname(__file__), "..", "..", "датасет")
 OUT = os.environ.get("OUT", "/tmp/shapes_debug")
-name, x0, y0, x1, y1, amin = sys.argv[1], *map(int, sys.argv[2:7])
+os.makedirs(OUT, exist_ok=True)
+if len(sys.argv) >= 7:
+    name, x0, y0, x1, y1, amin = sys.argv[1], *map(int, sys.argv[2:7])
+else:
+    name, x0, y0, x1, y1, amin = "1695128011374.jpg", 380, 20, 600, 230, 1000
 prep = preprocessing.prepare(preprocessing.load(os.path.join(DATA, name)))
 feats = features.compute(prep.luma, prep.flat)
 regions, _, _ = hypotheses.generate(feats.stack)
