@@ -29,10 +29,10 @@ Disassembly of section __TEXT,__text:
       58: 54fffd81     	b.ne	0x8 <ltmp0+0x8>
       5c: d65f03c0     	ret
 
-0000000000000060 <__ZN4lab216matmul_naive_dynEPKfS1_Pfmmm>:
-      60: b40003a3     	cbz	x3, 0xd4 <__ZN4lab216matmul_naive_dynEPKfS1_Pfmmm+0x74>
-      64: b4000385     	cbz	x5, 0xd4 <__ZN4lab216matmul_naive_dynEPKfS1_Pfmmm+0x74>
-      68: b4000384     	cbz	x4, 0xd8 <__ZN4lab216matmul_naive_dynEPKfS1_Pfmmm+0x78>
+0000000000000060 <__Z16matmul_naive_dynPKfS0_Pfmmm>:
+      60: b40003a3     	cbz	x3, 0xd4 <__Z16matmul_naive_dynPKfS0_Pfmmm+0x74>
+      64: b4000385     	cbz	x5, 0xd4 <__Z16matmul_naive_dynPKfS0_Pfmmm+0x74>
+      68: b4000384     	cbz	x4, 0xd8 <__Z16matmul_naive_dynPKfS0_Pfmmm+0x78>
       6c: d2800008     	mov	x8, #0x0                ; =0
       70: d37ef4a9     	lsl	x9, x5, #2
       74: d37ef48a     	lsl	x10, x4, #2
@@ -49,18 +49,18 @@ Disassembly of section __TEXT,__text:
       a0: 1f020020     	fmadd	s0, s1, s2, s0
       a4: 8b0901ef     	add	x15, x15, x9
       a8: f1000610     	subs	x16, x16, #0x1
-      ac: 54ffff61     	b.ne	0x98 <__ZN4lab216matmul_naive_dynEPKfS1_Pfmmm+0x38>
+      ac: 54ffff61     	b.ne	0x98 <__Z16matmul_naive_dynPKfS0_Pfmmm+0x38>
       b0: bc2b7980     	str	s0, [x12, x11, lsl #2]
       b4: 9100056b     	add	x11, x11, #0x1
       b8: 910011ad     	add	x13, x13, #0x4
       bc: eb05017f     	cmp	x11, x5
-      c0: 54fffe41     	b.ne	0x88 <__ZN4lab216matmul_naive_dynEPKfS1_Pfmmm+0x28>
+      c0: 54fffe41     	b.ne	0x88 <__Z16matmul_naive_dynPKfS0_Pfmmm+0x28>
       c4: 91000508     	add	x8, x8, #0x1
       c8: 8b0a0000     	add	x0, x0, x10
       cc: eb03011f     	cmp	x8, x3
-      d0: 54fffd41     	b.ne	0x78 <__ZN4lab216matmul_naive_dynEPKfS1_Pfmmm+0x18>
+      d0: 54fffd41     	b.ne	0x78 <__Z16matmul_naive_dynPKfS0_Pfmmm+0x18>
       d4: d65f03c0     	ret
       d8: 9b037ca8     	mul	x8, x5, x3
       dc: d37ef501     	lsl	x1, x8, #2
       e0: aa0203e0     	mov	x0, x2
-      e4: 14000000     	b	0xe4 <__ZN4lab216matmul_naive_dynEPKfS1_Pfmmm+0x84>
+      e4: 14000000     	b	0xe4 <__Z16matmul_naive_dynPKfS0_Pfmmm+0x84>

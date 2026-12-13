@@ -1,61 +1,36 @@
 #include "matmul.hpp"
-
 #include <cmath>
 
-namespace lab2 {
-
-namespace {
-inline float mul_add_scalar(float a, float b, float acc) noexcept {
-#if defined(LAB2_USE_FMA)
-    return std::fmaf(a, b, acc);
-#else
-    return acc + a * b;
-#endif
+// Способ 1: умножение «в лоб» (строка * столбец, порядок i-j-k).
+// Компилируется с -fno-vectorize -fno-slp-vectorize.
+__attribute__((noinline))
+void matmul_naive_fixed(const float* __restrict__ a, const float* __restrict__ b,
+                        float* __restrict__ c) noexcept {
+    for (std::size_t i = 0; i < MAT_N; ++i) {
+        const float* __restrict__ a_row = a + i * MAT_N;
+        float* __restrict__ c_row = c + i * MAT_N;
+        for (std::size_t j = 0; j < MAT_N; ++j) {
+            float sum = 0.0f;
+            for (std::size_t k = 0; k < MAT_N; ++k) {
+                sum = std::fmaf(a_row[k], b[k * MAT_N + j], sum);
+            }
+            c_row[j] = sum;
+        }
+    }
 }
-} // namespace
 
-// Способ 1: математическое определение C[i][j] = sum_k A[i][k] * B[k][j] (строка * столбец).
-// Компилируется с отключённой автовекторизацией (-fno-vectorize -fno-slp-vectorize).
-LAB2_NOINLINE void matmul_naive_fixed(const Scalar* LAB2_RESTRICT a,
-                                      const Scalar* LAB2_RESTRICT b,
-                                      Scalar* LAB2_RESTRICT c) noexcept {
-    constexpr std::size_t N = kFixedN;
-    for (std::size_t i = 0; i < N; ++i) {
-        const Scalar* LAB2_RESTRICT a_row = a + i * N;
-        Scalar* LAB2_RESTRICT c_row = c + i * N;
+__attribute__((noinline))
+void matmul_naive_dyn(const float* __restrict__ a, const float* __restrict__ b,
+                      float* __restrict__ c, std::size_t L, std::size_t M, std::size_t N) noexcept {
+    for (std::size_t i = 0; i < L; ++i) {
+        const float* __restrict__ a_row = a + i * M;
+        float* __restrict__ c_row = c + i * N;
         for (std::size_t j = 0; j < N; ++j) {
-            Scalar sum = 0.0f;
-#if defined(_MSC_VER) && defined(LAB2_DISABLE_AUTOVEC)
-#pragma loop(no_vector)
-#endif
-            for (std::size_t k = 0; k < N; ++k) {
-                sum = mul_add_scalar(a_row[k], b[k * N + j], sum);
+            float sum = 0.0f;
+            for (std::size_t k = 0; k < M; ++k) {
+                sum = std::fmaf(a_row[k], b[k * N + j], sum);
             }
             c_row[j] = sum;
         }
     }
 }
-
-LAB2_NOINLINE void matmul_naive_dyn(const Scalar* LAB2_RESTRICT a,
-                                    const Scalar* LAB2_RESTRICT b,
-                                    Scalar* LAB2_RESTRICT c,
-                                    std::size_t rows_a,
-                                    std::size_t inner_k,
-                                    std::size_t cols_b) noexcept {
-    for (std::size_t i = 0; i < rows_a; ++i) {
-        const Scalar* LAB2_RESTRICT a_row = a + i * inner_k;
-        Scalar* LAB2_RESTRICT c_row = c + i * cols_b;
-        for (std::size_t j = 0; j < cols_b; ++j) {
-            Scalar sum = 0.0f;
-#if defined(_MSC_VER) && defined(LAB2_DISABLE_AUTOVEC)
-#pragma loop(no_vector)
-#endif
-            for (std::size_t k = 0; k < inner_k; ++k) {
-                sum = mul_add_scalar(a_row[k], b[k * cols_b + j], sum);
-            }
-            c_row[j] = sum;
-        }
-    }
-}
-
-} // namespace lab2

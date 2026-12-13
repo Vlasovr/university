@@ -1,25 +1,23 @@
-CXX ?= clang++
+CXX := clang++
 CXXFLAGS := -std=c++17 -O3 -DNDEBUG -Wall -Wextra -Wpedantic
-BUILD_DIR := build
-TARGET := $(BUILD_DIR)/cache_assoc
-TARGET_X86 := $(BUILD_DIR)/cache_assoc_x86_64
-SRCS := src/main.cpp src/cache_probe.cpp
+TARGET := build/cache_assoc
 
-.PHONY: all run x86 clean
+.PHONY: all run disasm clean
 
 all: $(TARGET)
 
-$(TARGET): $(SRCS) src/cache_probe.hpp src/sys_info.hpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) $(SRCS) -o $(TARGET)
-
-x86: $(SRCS) src/cache_probe.hpp src/sys_info.hpp | $(BUILD_DIR)
-	$(CXX) -arch x86_64 $(CXXFLAGS) $(SRCS) -o $(TARGET_X86)
-
-$(BUILD_DIR):
-	mkdir -p $(BUILD_DIR)
+$(TARGET): src/main.cpp
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) src/main.cpp -o $(TARGET)
 
 run: $(TARGET)
-	./$(TARGET) --preset all --csv results
+	mkdir -p results
+	./$(TARGET) all | tee results/run_output.txt
+
+disasm: $(TARGET)
+	mkdir -p results
+	objdump -d $(TARGET) | awk '/^[0-9a-f]+ <.*traverse_chain/{f=1} f{print} f && /\tret/{exit}' > results/traverse_chain_arm64.asm
+	cat results/traverse_chain_arm64.asm
 
 clean:
-	rm -rf $(BUILD_DIR)
+	rm -rf build

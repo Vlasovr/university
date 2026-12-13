@@ -1,267 +1,196 @@
-#include "cache_probe.hpp"
-#include "sys_info.hpp"
-
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
 #include <cstdlib>
-#include <filesystem>
 #include <iomanip>
 #include <iostream>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
-namespace {
+#include <pthread/qos.h>
+#include <sys/sysctl.h>
 
-std::size_t parse_size_arg(const std::string& flag, const std::string& value) {
-    try {
-        std::size_t pos = 0;
-        const unsigned long long v = std::stoull(value, &pos, 10);
-        if (pos == value.size()) {
-            return static_cast<std::size_t>(v);
+static std::size_t read_sysctl_u64(const char* name) {
+    std::uint64_t val = 0;
+    std::size_t sz = sizeof(val);
+    if (sysctlbyname(name, &val, &sz, nullptr, 0) == 0) {
+        return static_cast<std::size_t>(val);
+    }
+    return 0;
+}
+
+static std::string read_sysctl_str(const char* name) {
+    std::size_t sz = 0;
+    if (sysctlbyname(name, nullptr, &sz, nullptr, 0) != 0 || sz == 0) return "Unknown";
+    std::string s(sz, '\0');
+    sysctlbyname(name, s.data(), &sz, nullptr, 0);
+    while (!s.empty() && s.back() == '\0') s.pop_back();
+    return s;
+}
+
+static std::uint64_t read_cntvct() noexcept {
+    std::uint64_t v = 0;
+    asm volatile("mrs %0, cntvct_el0" : "=r"(v));
+    return v;
+}
+
+// Инициализация замкнутого кольца arr[t]:
+// внутри столбца j прыгаем через N блоков с шагом Offset (в один и тот же набор кэша),
+// из последнего блока переходим в начало следующего столбца j + 1.
+static void init_chain(std::size_t* arr, std::size_t n, std::size_t lines,
+                       std::size_t offset_elems, std::size_t stride_elems) {
+    for (std::size_t j = 0; j < lines; ++j) {
+        const std::size_t col = j * stride_elems;
+        for (std::size_t b = 0; b + 1 < n; ++b) {
+            arr[b * offset_elems + col] = (b + 1) * offset_elems + col;
         }
-        const std::string suffix = value.substr(pos);
-        if (suffix == "K" || suffix == "k" || suffix == "KB") {
-            return static_cast<std::size_t>(v) * 1024ull;
-        }
-        if (suffix == "M" || suffix == "m" || suffix == "MB") {
-            return static_cast<std::size_t>(v) * 1024ull * 1024ull;
-        }
-        throw std::invalid_argument("unknown suffix");
-    } catch (...) {
-        throw std::runtime_error("Некорректное числовое значение для " + flag + ": " + value);
+        const std::size_t next_col = ((j + 1) % lines) * stride_elems;
+        arr[(n - 1) * offset_elems + col] = next_col;
     }
 }
 
-void print_usage(const char* prog) {
-    std::cout
-        << "Использование: " << prog << " [опции]\n"
-        << "Опции:\n"
-        << "  --preset <l1p|l1p_64|l1e|l2p|all>  Готовый набор экспериментов (по умолчанию: l1p)\n"
-        << "  --cache <байты|128K|16M>           Размер исследуемого кэша\n"
-        << "  --offset-mult <m>                  Множитель смещения Offset = m * cache\n"
-        << "  --stride <байты>                   Шаг элемента (обычно размер кэш-линии)\n"
-        << "  --nmin <N>                         Начальное N (по умолчанию 1)\n"
-        << "  --nmax <N>                         Конечное Nmax (по умолчанию 24)\n"
-        << "  --iters <K>                        Число обращений t = arr[t] в замере\n"
-        << "  --runs <R>                         Число повторов на каждое N (по умолчанию 5)\n"
-        << "  --e-core                           Запросить E-ядро (QoS Background на macOS)\n"
-        << "  --csv <путь>                       Сохранить CSV (для --preset all это каталог)\n"
-        << "  --help                             Показать справку\n";
+// Запрет встраивания нужен, чтобы компилятор не смешал цикл с таймером
+// и чтобы функцию было легко найти в дизассемблере objdump -d.
+__attribute__((noinline))
+static std::size_t traverse_chain(const std::size_t* arr, std::size_t iters) noexcept {
+    std::size_t t = 0;
+    for (std::size_t k = 0; k < iters; ++k) {
+        t = arr[t];
+    }
+    return t;
 }
 
-void print_summary_table(const lab1::ProbeSummary& s) {
-    std::cout << "\n--- Эксперимент: " << s.config.preset_name << " ---\n"
-              << "Кэш: " << lab1::format_bytes(s.config.cache_bytes)
-              << " | Offset: " << lab1::format_bytes(s.offset_bytes)
-              << " (m=" << s.config.offset_mult << ")"
-              << " | Шаг: " << s.config.stride_bytes << " B"
-              << " | Буфер: " << lab1::format_bytes(s.total_buffer_bytes)
-              << " | Итераций: " << s.config.iterations
-              << " | Повторов: " << s.config.runs
-              << " | Профиль ядра: " << (s.config.use_efficiency_core ? "E-core (QoS BG)" : "P-core (QoS UI)")
-              << "\n\n";
+static volatile std::size_t g_sink = 0;
 
+static void run_test(const char* label, std::size_t cache_bytes, std::size_t offset_mult,
+                     std::size_t stride_bytes, std::size_t n_max, std::size_t iters,
+                     std::size_t runs, bool use_e_core) {
+    // На Apple Silicon у P- и E-ядер разный L1D (128 КБ и 64 КБ); направляем поток через QoS.
+    pthread_set_qos_class_self_np(
+        use_e_core ? QOS_CLASS_BACKGROUND : QOS_CLASS_USER_INTERACTIVE, 0);
+
+    const std::size_t offset_bytes = cache_bytes * offset_mult;
+    const std::size_t offset_elems = offset_bytes / sizeof(std::size_t);
+    const std::size_t stride_elems = stride_bytes / sizeof(std::size_t);
+    const std::size_t total_elems  = n_max * offset_elems;
+    const std::size_t total_bytes  = total_elems * sizeof(std::size_t);
+
+    void* raw = nullptr;
+    if (posix_memalign(&raw, 16384, total_bytes) != 0 || !raw) {
+        std::cerr << "Ошибка выделения памяти (" << total_bytes << " Б)\n";
+        std::exit(1);
+    }
+    auto* arr = static_cast<std::size_t*>(raw);
+
+    // Касаемся каждой 16-КБ страницы заранее, чтобы page faults не попали в замеры.
+    const std::size_t page_elems = 16384 / sizeof(std::size_t);
+    for (std::size_t idx = 0; idx < total_elems; idx += page_elems) {
+        arr[idx] = 0;
+    }
+
+    std::cout << "\n=== Тест: " << label
+              << " | C=" << (cache_bytes / 1024) << " КБ"
+              << " | Offset=" << (offset_bytes / 1024) << " КБ"
+              << " | stride=" << stride_bytes << " Б"
+              << " | K=" << iters << " | R=" << runs << " ===\n";
     std::cout << std::right
-              << std::setw(4) << "N"
-              << std::setw(12) << "Block, B"
-              << std::setw(10) << "Lines/Bl"
-              << std::setw(11) << "Active, B"
-              << std::setw(12) << "Med, ms"
-              << std::setw(12) << "Med, ns/op"
-              << std::setw(12) << "Min, ns/op"
-              << std::setw(11) << "Delta, %"
-              << std::setw(14) << "Checksum"
-              << "\n"
-              << std::string(98, '-') << "\n";
+              << std::setw(4)  << "N"
+              << std::setw(11) << "Block, B"
+              << std::setw(8)  << "Lines"
+              << std::setw(11) << "Med, ms"
+              << std::setw(11) << "Med, ns"
+              << std::setw(11) << "Min, ns"
+              << std::setw(10) << "Delta, %"
+              << std::setw(12) << "Ticks/op"
+              << "\n" << std::string(78, '-') << "\n";
 
-    for (const auto& pt : s.points) {
-        std::cout << std::right
-                  << std::setw(4) << pt.n_ways
-                  << std::setw(12) << pt.block_bytes
-                  << std::setw(10) << pt.lines_per_block
-                  << std::setw(11) << pt.active_bytes
-                  << std::setw(12) << std::fixed << std::setprecision(3) << pt.median_ms
-                  << std::setw(12) << std::fixed << std::setprecision(3) << pt.median_ns_per_hop
-                  << std::setw(12) << std::fixed << std::setprecision(3) << pt.min_ns_per_hop
-                  << std::setw(11) << std::fixed << std::setprecision(1) << pt.delta_pct
-                  << std::setw(14) << pt.checksum
+    using Clock = std::chrono::high_resolution_clock;
+    double prev_ns = 0.0;
+    double max_jump = 0.0;
+    std::size_t best_n = 0;
+
+    for (std::size_t n = 1; n <= n_max; ++n) {
+        const std::size_t block_bytes = cache_bytes / n;
+        const std::size_t lines = block_bytes / stride_bytes;
+        init_chain(arr, n, lines, offset_elems, stride_elems);
+
+        // Прогрев кэша перед замером.
+        g_sink = traverse_chain(arr, std::max<std::size_t>(2 * n * lines, 10000));
+
+        std::vector<double> ms_runs(runs);
+        std::vector<double> tick_runs(runs);
+        for (std::size_t r = 0; r < runs; ++r) {
+            const auto t0 = Clock::now();
+            const std::uint64_t c0 = read_cntvct();
+            const std::size_t res = traverse_chain(arr, iters);
+            const std::uint64_t c1 = read_cntvct();
+            const auto t1 = Clock::now();
+
+            g_sink = res; // защита от удаления цикла оптимизатором -O3
+            ms_runs[r]   = std::chrono::duration<double, std::milli>(t1 - t0).count();
+            tick_runs[r] = static_cast<double>(c1 - c0) / static_cast<double>(iters);
+        }
+
+        std::sort(ms_runs.begin(), ms_runs.end());
+        std::sort(tick_runs.begin(), tick_runs.end());
+        const double med_ms = ms_runs[runs / 2];
+        const double min_ms = ms_runs[0];
+        const double med_ns = (med_ms * 1e6) / static_cast<double>(iters);
+        const double min_ns = (min_ms * 1e6) / static_cast<double>(iters);
+        const double med_tk = tick_runs[runs / 2];
+
+        double delta = 0.0;
+        if (n > 1 && prev_ns > 0.0) {
+            delta = (med_ns - prev_ns) / prev_ns * 100.0;
+            if (delta > max_jump) {
+                max_jump = delta;
+                best_n = n - 1;
+            }
+        }
+        prev_ns = med_ns;
+
+        std::cout << std::right << std::fixed
+                  << std::setw(4)  << n
+                  << std::setw(11) << block_bytes
+                  << std::setw(8)  << lines
+                  << std::setw(11) << std::setprecision(2) << med_ms
+                  << std::setw(11) << std::setprecision(3) << med_ns
+                  << std::setw(11) << std::setprecision(3) << min_ns
+                  << std::setw(10) << std::setprecision(1) << delta
+                  << std::setw(12) << std::setprecision(2) << med_tk
                   << "\n";
     }
 
-    if (s.detected_jump_from_n > 0) {
-        std::cout << "\nНаибольший относительный скачок задержки: переход N="
-                  << s.detected_jump_from_n << " -> N=" << (s.detected_jump_from_n + 1)
-                  << " (+" << std::fixed << std::setprecision(1) << s.max_jump_pct << "%)"
-                  << " => оценка степени ассоциативности: " << s.detected_jump_from_n << "-way\n";
-    }
+    std::cout << "Макс. скачок: N=" << best_n << " -> " << (best_n + 1)
+              << " (+" << std::fixed << std::setprecision(1) << max_jump
+              << "%) => оценка ассоциативности: " << best_n << "-way\n";
+
+    std::free(arr);
 }
-
-lab1::ProbeConfig make_preset(const std::string& name, const lab1::SystemCacheInfo& sys) {
-    lab1::ProbeConfig cfg;
-    cfg.preset_name = name;
-    cfg.page_align_bytes = sys.page_size_bytes;
-    cfg.runs = 5;
-
-    std::size_t p_l1d = 128ull * 1024ull;
-    std::size_t e_l1d = 64ull * 1024ull;
-    std::size_t p_l2 = 16ull * 1024ull * 1024ull;
-    for (const auto& c : sys.caches) {
-        if (c.label.find("L1D (Performance") != std::string::npos || c.label == "L1D (CPUID)") {
-            p_l1d = c.size_bytes;
-        } else if (c.label.find("L1D (Efficiency") != std::string::npos) {
-            e_l1d = c.size_bytes;
-        } else if (c.label.find("L2 (Performance") != std::string::npos || c.label == "L2U (CPUID)") {
-            p_l2 = c.size_bytes;
-        }
-    }
-
-    if (name == "l1p") {
-        cfg.cache_bytes = p_l1d;
-        cfg.offset_mult = 2;
-        cfg.stride_bytes = sys.cache_line_bytes;
-        cfg.n_min = 1;
-        cfg.n_max = 20;
-        cfg.iterations = 30'000'000;
-        cfg.use_efficiency_core = false;
-    } else if (name == "l1p_64") {
-        cfg.cache_bytes = p_l1d;
-        cfg.offset_mult = 2;
-        cfg.stride_bytes = 64;
-        cfg.n_min = 1;
-        cfg.n_max = 20;
-        cfg.iterations = 30'000'000;
-        cfg.use_efficiency_core = false;
-    } else if (name == "l1e") {
-        cfg.cache_bytes = e_l1d;
-        cfg.offset_mult = 2;
-        cfg.stride_bytes = sys.cache_line_bytes;
-        cfg.n_min = 1;
-        cfg.n_max = 20;
-        cfg.iterations = 20'000'000;
-        cfg.use_efficiency_core = true;
-    } else if (name == "l2p") {
-        cfg.cache_bytes = p_l2;
-        cfg.offset_mult = 1;
-        cfg.stride_bytes = sys.cache_line_bytes;
-        cfg.n_min = 1;
-        cfg.n_max = 28;
-        cfg.iterations = 8'000'000;
-        cfg.use_efficiency_core = false;
-    } else {
-        throw std::runtime_error("Неизвестный пресет: " + name);
-    }
-    return cfg;
-}
-
-} // namespace
 
 int main(int argc, char** argv) {
-    try {
-#ifndef NDEBUG
-        std::cerr << "[ПРЕДУПРЕЖДЕНИЕ] Программа собрана без -DNDEBUG (возможно Debug). "
-                     "По требованиям курса запуск должен выполняться в Release (-O3 -DNDEBUG).\n";
-#endif
-        const lab1::SystemCacheInfo sys = lab1::query_system_cache_info();
-        std::string preset = "l1p";
-        std::string csv_path;
-        bool custom_override = false;
+    const std::size_t l1d_p = read_sysctl_u64("hw.perflevel0.l1dcachesize");
+    const std::size_t l1d_e = read_sysctl_u64("hw.perflevel1.l1dcachesize");
+    const std::size_t l2_p  = read_sysctl_u64("hw.perflevel0.l2cachesize");
+    const std::size_t line  = read_sysctl_u64("hw.cachelinesize");
+    const std::size_t page  = read_sysctl_u64("hw.pagesize");
 
-        lab1::ProbeConfig custom = make_preset("l1p", sys);
-        bool has_cache = false, has_mult = false, has_stride = false;
-        bool has_nmin = false, has_nmax = false, has_iters = false, has_runs = false;
-        bool has_ecore = false;
+    std::cout << "CPU: " << read_sysctl_str("machdep.cpu.brand_string")
+              << " | L1D(P)=" << (l1d_p / 1024) << " КБ"
+              << " | L1D(E)=" << (l1d_e / 1024) << " КБ"
+              << " | L2(P)="  << (l2_p / (1024 * 1024)) << " МБ"
+              << " | line="   << line << " Б"
+              << " | page="   << (page / 1024) << " КБ\n";
 
-        for (int i = 1; i < argc; ++i) {
-            const std::string arg = argv[i];
-            auto next_val = [&]() -> std::string {
-                if (i + 1 >= argc) {
-                    throw std::runtime_error("Отсутствует значение для параметра " + arg);
-                }
-                return argv[++i];
-            };
+    const std::string mode = (argc > 1) ? argv[1] : "l1p";
+    if (mode == "l1p" || mode == "all")
+        run_test("l1p",    l1d_p, 2, line, 20, 30'000'000, 5, false);
+    if (mode == "l1p_64" || mode == "all")
+        run_test("l1p_64", l1d_p, 2, 64,   20, 30'000'000, 5, false);
+    if (mode == "l1e" || mode == "all")
+        run_test("l1e",    l1d_e, 2, line, 20, 20'000'000, 5, true);
+    if (mode == "l2p" || mode == "all")
+        run_test("l2p",    l2_p,  1, line, 28,  8'000'000, 5, false);
 
-            if (arg == "--help" || arg == "-h") {
-                print_usage(argv[0]);
-                return 0;
-            } else if (arg == "--preset") {
-                preset = next_val();
-            } else if (arg == "--cache") {
-                custom.cache_bytes = parse_size_arg(arg, next_val());
-                has_cache = custom_override = true;
-            } else if (arg == "--offset-mult") {
-                custom.offset_mult = parse_size_arg(arg, next_val());
-                has_mult = custom_override = true;
-            } else if (arg == "--stride") {
-                custom.stride_bytes = parse_size_arg(arg, next_val());
-                has_stride = custom_override = true;
-            } else if (arg == "--nmin") {
-                custom.n_min = parse_size_arg(arg, next_val());
-                has_nmin = custom_override = true;
-            } else if (arg == "--nmax") {
-                custom.n_max = parse_size_arg(arg, next_val());
-                has_nmax = custom_override = true;
-            } else if (arg == "--iters") {
-                custom.iterations = parse_size_arg(arg, next_val());
-                has_iters = custom_override = true;
-            } else if (arg == "--runs") {
-                custom.runs = parse_size_arg(arg, next_val());
-                has_runs = custom_override = true;
-            } else if (arg == "--e-core") {
-                custom.use_efficiency_core = true;
-                has_ecore = custom_override = true;
-            } else if (arg == "--csv") {
-                csv_path = next_val();
-            } else {
-                throw std::runtime_error("Неизвестный параметр: " + arg);
-            }
-        }
-
-        lab1::print_system_info(sys, std::cout);
-
-        if (preset == "all") {
-            const std::vector<std::string> names = {"l1p", "l1p_64", "l1e", "l2p"};
-            if (!csv_path.empty()) {
-                std::filesystem::create_directories(csv_path);
-            }
-            for (const auto& name : names) {
-                auto cfg = make_preset(name, sys);
-                if (has_runs) cfg.runs = custom.runs;
-                const auto summary = lab1::run_associativity_probe(cfg);
-                print_summary_table(summary);
-                if (!csv_path.empty()) {
-                    const auto file = (std::filesystem::path(csv_path) / (name + ".csv")).string();
-                    lab1::write_probe_csv(summary, file);
-                    std::cout << "CSV сохранён: " << file << "\n";
-                }
-            }
-            return 0;
-        }
-
-        auto cfg = make_preset(preset, sys);
-        if (custom_override) {
-            if (has_cache) cfg.cache_bytes = custom.cache_bytes;
-            if (has_mult) cfg.offset_mult = custom.offset_mult;
-            if (has_stride) cfg.stride_bytes = custom.stride_bytes;
-            if (has_nmin) cfg.n_min = custom.n_min;
-            if (has_nmax) cfg.n_max = custom.n_max;
-            if (has_iters) cfg.iterations = custom.iterations;
-            if (has_runs) cfg.runs = custom.runs;
-            if (has_ecore) cfg.use_efficiency_core = custom.use_efficiency_core;
-            cfg.preset_name = preset + "_custom";
-        }
-
-        const auto summary = lab1::run_associativity_probe(cfg);
-        print_summary_table(summary);
-        if (!csv_path.empty()) {
-            const auto parent = std::filesystem::path(csv_path).parent_path();
-            if (!parent.empty()) {
-                std::filesystem::create_directories(parent);
-            }
-            lab1::write_probe_csv(summary, csv_path);
-            std::cout << "CSV сохранён: " << csv_path << "\n";
-        }
-        return 0;
-    } catch (const std::exception& ex) {
-        std::cerr << "Ошибка: " << ex.what() << "\n";
-        return 1;
-    }
+    return 0;
 }
