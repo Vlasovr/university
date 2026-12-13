@@ -1,0 +1,211 @@
+{
+  "lab": "lab8",
+  "ok": true,
+  "single_group_compare": [
+    {
+      "lab": "lab8",
+      "matrix_size": 1024,
+      "world_processes": 4,
+      "groups_count": 1,
+      "seed": 42,
+      "groups": [
+        {
+          "group_id": 0,
+          "members_world_ranks": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "group_size": 4,
+          "elapsed_s": 0.0199,
+          "max_abs_err": 0.0,
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "lab": "lab8",
+      "matrix_size": 1280,
+      "world_processes": 4,
+      "groups_count": 1,
+      "seed": 42,
+      "groups": [
+        {
+          "group_id": 0,
+          "members_world_ranks": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "group_size": 4,
+          "elapsed_s": 0.1038,
+          "max_abs_err": 0.0,
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "lab": "lab8",
+      "matrix_size": 1536,
+      "world_processes": 4,
+      "groups_count": 1,
+      "seed": 42,
+      "groups": [
+        {
+          "group_id": 0,
+          "members_world_ranks": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "group_size": 4,
+          "elapsed_s": 0.0444,
+          "max_abs_err": 0.0,
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "multi_group_runs": [
+    {
+      "lab": "lab8",
+      "matrix_size": 1024,
+      "world_processes": 6,
+      "groups_count": 2,
+      "seed": 101,
+      "groups": [
+        {
+          "group_id": 0,
+          "members_world_ranks": [
+            2,
+            3,
+            5
+          ],
+          "group_size": 3,
+          "elapsed_s": 0.0345,
+          "max_abs_err": 0.0,
+          "ok": true
+        },
+        {
+          "group_id": 1,
+          "members_world_ranks": [
+            0,
+            1,
+            4
+          ],
+          "group_size": 3,
+          "elapsed_s": 0.0251,
+          "max_abs_err": 0.0,
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "lab": "lab8",
+      "matrix_size": 1024,
+      "world_processes": 6,
+      "groups_count": 3,
+      "seed": 202,
+      "groups": [
+        {
+          "group_id": 0,
+          "members_world_ranks": [
+            1,
+            3
+          ],
+          "group_size": 2,
+          "elapsed_s": 0.0405,
+          "max_abs_err": 0.0,
+          "ok": true
+        },
+        {
+          "group_id": 1,
+          "members_world_ranks": [
+            2,
+            5
+          ],
+          "group_size": 2,
+          "elapsed_s": 0.0313,
+          "max_abs_err": 0.0,
+          "ok": true
+        },
+        {
+          "group_id": 2,
+          "members_world_ranks": [
+            0,
+            4
+          ],
+          "group_size": 2,
+          "elapsed_s": 0.0302,
+          "max_abs_err": 0.0,
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "lab": "lab8",
+      "matrix_size": 1280,
+      "world_processes": 6,
+      "groups_count": 2,
+      "seed": 303,
+      "groups": [
+        {
+          "group_id": 0,
+          "members_world_ranks": [
+            2,
+            4
+          ],
+          "group_size": 2,
+          "elapsed_s": 0.0481,
+          "max_abs_err": 0.0,
+          "ok": true
+        },
+        {
+          "group_id": 1,
+          "members_world_ranks": [
+            0,
+            1,
+            3,
+            5
+          ],
+          "group_size": 4,
+          "elapsed_s": 0.0447,
+          "max_abs_err": 0.0,
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "comparison_with_lab7": [
+    {
+      "matrix_size": 1024,
+      "processes": 4,
+      "p2p_blocking_s": 0.0343,
+      "p2p_nonblocking_s": 0.0249,
+      "collective_s": 0.0199
+    },
+    {
+      "matrix_size": 1280,
+      "processes": 4,
+      "p2p_blocking_s": 0.0735,
+      "p2p_nonblocking_s": 0.0423,
+      "collective_s": 0.1038
+    },
+    {
+      "matrix_size": 1536,
+      "processes": 4,
+      "p2p_blocking_s": 0.0767,
+      "p2p_nonblocking_s": 0.0414,
+      "collective_s": 0.0444
+    }
+  ]
+}

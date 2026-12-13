@@ -1,0 +1,37 @@
+{
+  "lab": "lab4",
+  "ok": true,
+  "autocheck": {
+    "host": "127.0.0.1",
+    "port": 45132,
+    "resume_offset": 655360,
+    "upload_response": "Файл autocheck_l4_4a970ae1d0.bin успешно загружен. Скорость: 255.93 КБ/с",
+    "download_response": "Файл autocheck_l4_4a970ae1d0.bin успешно отправлен. Скорость: 1.90 МБ/с",
+    "download_speed": "1.90 MB/s",
+    "parallel_time_latency_sec": 0.713,
+    "parallel_time_response": "2026-12-13 03:32:56"
+  },
+  "parallel_udp_scaling": [
+    {
+      "clients": 1,
+      "requests_total": 10,
+      "total_time_s": 6.99,
+      "median_rtt_ms": 709.22,
+      "max_rtt_ms": 711.09
+    },
+    {
+      "clients": 2,
+      "requests_total": 20,
+      "total_time_s": 3.806,
+      "median_rtt_ms": 361.21,
+      "max_rtt_ms": 813.99
+    },
+    {
+      "clients": 4,
+      "requests_total": 40,
+      "total_time_s": 3.213,
+      "median_rtt_ms": 262.82,
+      "max_rtt_ms": 608.65
+    }
+  ]
+}

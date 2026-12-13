@@ -1,0 +1,192 @@
+{
+  "lab": "lab9",
+  "ok": true,
+  "runs": [
+    {
+      "lab": "lab9",
+      "matrix_size": 1024,
+      "world_processes": 4,
+      "groups_count": 1,
+      "seed": 42,
+      "input_file_a": "matrix_A_1024.bin",
+      "input_file_b": "matrix_B_1024.bin",
+      "input_file_bytes": 8388608,
+      "groups": [
+        {
+          "group_id": 0,
+          "members_world_ranks": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "group_size": 4,
+          "output_file": "result_group_0_1024.bin",
+          "output_bytes": 8388608,
+          "read_s": 0.0508,
+          "compute_s": 0.0075,
+          "write_s": 0.0353,
+          "total_s": 0.0936,
+          "max_abs_err": 0.0,
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "lab": "lab9",
+      "matrix_size": 1024,
+      "world_processes": 6,
+      "groups_count": 2,
+      "seed": 101,
+      "input_file_a": "matrix_A_1024.bin",
+      "input_file_b": "matrix_B_1024.bin",
+      "input_file_bytes": 8388608,
+      "groups": [
+        {
+          "group_id": 0,
+          "members_world_ranks": [
+            2,
+            3,
+            5
+          ],
+          "group_size": 3,
+          "output_file": "result_group_0_1024.bin",
+          "output_bytes": 8388608,
+          "read_s": 0.0568,
+          "compute_s": 0.0201,
+          "write_s": 0.0285,
+          "total_s": 0.1055,
+          "max_abs_err": 0.0,
+          "ok": true
+        },
+        {
+          "group_id": 1,
+          "members_world_ranks": [
+            0,
+            1,
+            4
+          ],
+          "group_size": 3,
+          "output_file": "result_group_1_1024.bin",
+          "output_bytes": 8388608,
+          "read_s": 0.0625,
+          "compute_s": 0.0326,
+          "write_s": 0.0434,
+          "total_s": 0.1399,
+          "max_abs_err": 0.0,
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "lab": "lab9",
+      "matrix_size": 1024,
+      "world_processes": 6,
+      "groups_count": 3,
+      "seed": 202,
+      "input_file_a": "matrix_A_1024.bin",
+      "input_file_b": "matrix_B_1024.bin",
+      "input_file_bytes": 8388608,
+      "groups": [
+        {
+          "group_id": 0,
+          "members_world_ranks": [
+            1,
+            3
+          ],
+          "group_size": 2,
+          "output_file": "result_group_0_1024.bin",
+          "output_bytes": 8388608,
+          "read_s": 0.0105,
+          "compute_s": 0.0554,
+          "write_s": 0.0182,
+          "total_s": 0.0841,
+          "max_abs_err": 0.0,
+          "ok": true
+        },
+        {
+          "group_id": 1,
+          "members_world_ranks": [
+            2,
+            5
+          ],
+          "group_size": 2,
+          "output_file": "result_group_1_1024.bin",
+          "output_bytes": 8388608,
+          "read_s": 0.0258,
+          "compute_s": 0.0495,
+          "write_s": 0.0085,
+          "total_s": 0.0839,
+          "max_abs_err": 0.0,
+          "ok": true
+        },
+        {
+          "group_id": 2,
+          "members_world_ranks": [
+            0,
+            4
+          ],
+          "group_size": 2,
+          "output_file": "result_group_2_1024.bin",
+          "output_bytes": 8388608,
+          "read_s": 0.0186,
+          "compute_s": 0.0363,
+          "write_s": 0.0531,
+          "total_s": 0.1081,
+          "max_abs_err": 0.0,
+          "ok": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "lab": "lab9",
+      "matrix_size": 1280,
+      "world_processes": 6,
+      "groups_count": 2,
+      "seed": 303,
+      "input_file_a": "matrix_A_1280.bin",
+      "input_file_b": "matrix_B_1280.bin",
+      "input_file_bytes": 13107200,
+      "groups": [
+        {
+          "group_id": 0,
+          "members_world_ranks": [
+            2,
+            4
+          ],
+          "group_size": 2,
+          "output_file": "result_group_0_1280.bin",
+          "output_bytes": 13107200,
+          "read_s": 0.0261,
+          "compute_s": 0.0723,
+          "write_s": 0.021,
+          "total_s": 0.1194,
+          "max_abs_err": 0.0,
+          "ok": true
+        },
+        {
+          "group_id": 1,
+          "members_world_ranks": [
+            0,
+            1,
+            3,
+            5
+          ],
+          "group_size": 4,
+          "output_file": "result_group_1_1280.bin",
+          "output_bytes": 13107200,
+          "read_s": 0.1997,
+          "compute_s": 0.0469,
+          "write_s": 0.0159,
+          "total_s": 0.2625,
+          "max_abs_err": 0.0,
+          "ok": true
+        }
+      ],
+      "ok": true
+    }
+  ]
+}

@@ -1,0 +1,144 @@
+{
+  "lab": "lab6",
+  "ok": true,
+  "interface": {
+    "name": "en0",
+    "ip": "192.168.1.2",
+    "netmask": "255.255.255.0",
+    "broadcast": "192.168.1.255",
+    "is_loopback": false,
+    "supports_broadcast": true
+  },
+  "all_interfaces": [
+    {
+      "name": "lo0",
+      "ip": "127.0.0.1",
+      "netmask": "255.0.0.0",
+      "broadcast": "127.255.255.255",
+      "is_loopback": true,
+      "supports_broadcast": false
+    },
+    {
+      "name": "lo0",
+      "ip": "127.246.123.17",
+      "netmask": "255.255.255.0",
+      "broadcast": "127.246.123.255",
+      "is_loopback": true,
+      "supports_broadcast": false
+    },
+    {
+      "name": "en0",
+      "ip": "192.168.1.2",
+      "netmask": "255.255.255.0",
+      "broadcast": "192.168.1.255",
+      "is_loopback": false,
+      "supports_broadcast": true
+    },
+    {
+      "name": "utun5",
+      "ip": "10.123.123.123",
+      "netmask": "255.255.255.0",
+      "broadcast": "10.123.123.255",
+      "is_loopback": false,
+      "supports_broadcast": false
+    },
+    {
+      "name": "utun4",
+      "ip": "10.138.9.140",
+      "netmask": "255.255.255.0",
+      "broadcast": "10.138.9.255",
+      "is_loopback": false,
+      "supports_broadcast": false
+    }
+  ],
+  "broadcast_port": 59355,
+  "multicast_group": "239.255.42.106",
+  "multicast_port": 52706,
+  "discovered_peers": {
+    "alice": [
+      {
+        "peer_id": "85842-65ce01",
+        "name": "bob",
+        "ip": "10.250.6.2",
+        "channels": [
+          "broadcast",
+          "multicast"
+        ],
+        "last_seen": 1797123055.561
+      },
+      {
+        "peer_id": "85842-b363be",
+        "name": "charlie",
+        "ip": "10.250.6.3",
+        "channels": [
+          "broadcast",
+          "multicast"
+        ],
+        "last_seen": 1797123055.561
+      }
+    ],
+    "bob": [
+      {
+        "peer_id": "85842-ec6f97",
+        "name": "alice",
+        "ip": "192.168.1.2",
+        "channels": [
+          "broadcast",
+          "multicast"
+        ],
+        "last_seen": 1797123055.561
+      },
+      {
+        "peer_id": "85842-b363be",
+        "name": "charlie",
+        "ip": "10.250.6.3",
+        "channels": [
+          "broadcast",
+          "multicast"
+        ],
+        "last_seen": 1797123055.561
+      }
+    ],
+    "charlie": [
+      {
+        "peer_id": "85842-ec6f97",
+        "name": "alice",
+        "ip": "192.168.1.2",
+        "channels": [
+          "broadcast",
+          "multicast"
+        ],
+        "last_seen": 1797123055.561
+      },
+      {
+        "peer_id": "85842-65ce01",
+        "name": "bob",
+        "ip": "10.250.6.2",
+        "channels": [
+          "broadcast",
+          "multicast"
+        ],
+        "last_seen": 1797123055.561
+      }
+    ]
+  },
+  "checks": {
+    "auto_interface_discovery": true,
+    "peer_discovery_3_nodes": true,
+    "broadcast_delivery": true,
+    "broadcast_latency_ms": 2.65,
+    "multicast_delivery": true,
+    "multicast_latency_ms": 2.68,
+    "multicast_self_leave": true,
+    "multicast_rejoin": true,
+    "forced_ignore_propagated": true,
+    "forced_unignore_restored": true
+  },
+  "stats": {
+    "alice_received": 4,
+    "bob_received": 2,
+    "charlie_received": 3,
+    "alice_dropped_ignored": 1,
+    "bob_dropped_ignored": 1
+  }
+}

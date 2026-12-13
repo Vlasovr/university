@@ -1,0 +1,61 @@
+{
+  "lab": "lab2",
+  "ok": true,
+  "autocheck": {
+    "host": "127.0.0.1",
+    "port": 52440,
+    "tcp_baseline_lab": "lab1",
+    "lab1_tcp_host": "127.0.0.1",
+    "lab1_tcp_port": 46276,
+    "lab1_tcp_upload_response": "Файл autocheck_l1_tcp_baseline_082153acc0.bin успешно загружен. Скорость: 2.66 МБ/с",
+    "lab1_tcp_download_response": "Файл autocheck_l1_tcp_baseline_082153acc0.bin успешно отправлен. Скорость: 2.65 МБ/с",
+    "udp_upload_response": "Файл autocheck_l2_udp_a2824f3c9f.bin успешно загружен. Скорость: 12.75 МБ/с",
+    "udp_download_response": "Файл autocheck_l2_udp_a2824f3c9f.bin успешно отправлен. Скорость: 23.42 МБ/с",
+    "udp_time_response": "2026-12-13 03:32:22",
+    "lab1_tcp_download_speed": "2.65 MB/s",
+    "udp_download_speed": "23.37 MB/s",
+    "udp_vs_lab1_tcp_download_ratio": 8.83,
+    "lab1_tcp_upload_speed": "2.66 MB/s",
+    "udp_upload_speed": "12.73 MB/s",
+    "udp_vs_lab1_tcp_upload_ratio": 4.79,
+    "udp_download_is_1_5x_lab1_tcp": true
+  },
+  "payload_sweep": [
+    {
+      "payload_bytes": 256,
+      "udp_upload_mb_s": 5.26,
+      "udp_download_mb_s": 9.12,
+      "overhead_pct": 15.92
+    },
+    {
+      "payload_bytes": 512,
+      "udp_upload_mb_s": 7.15,
+      "udp_download_mb_s": 8.97,
+      "overhead_pct": 7.96
+    },
+    {
+      "payload_bytes": 900,
+      "udp_upload_mb_s": 7.25,
+      "udp_download_mb_s": 12.55,
+      "overhead_pct": 4.53
+    },
+    {
+      "payload_bytes": 1200,
+      "udp_upload_mb_s": 7.19,
+      "udp_download_mb_s": 11.47,
+      "overhead_pct": 3.4
+    },
+    {
+      "payload_bytes": 1400,
+      "udp_upload_mb_s": 7.19,
+      "udp_download_mb_s": 11.67,
+      "overhead_pct": 2.91
+    },
+    {
+      "payload_bytes": 1460,
+      "udp_upload_mb_s": 7.6,
+      "udp_download_mb_s": 11.61,
+      "overhead_pct": 2.79
+    }
+  ]
+}

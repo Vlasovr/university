@@ -1,0 +1,714 @@
+{
+  "lab": "lab5",
+  "ok": true,
+  "topology": {
+    "probe": "172.30.1.10 (net_a)",
+    "router": "172.30.1.2 (net_a) <-> 172.30.2.2 (net_b)",
+    "target1": "172.30.2.20 (net_b)",
+    "target2": "172.30.2.21 (net_b)",
+    "unreachable_probe": "172.30.2.99 (net_b, no host)"
+  },
+  "parallel_ping": {
+    "mode": "parallel_ping",
+    "hosts_count": 3,
+    "elapsed_s": 0.434,
+    "hosts": [
+      {
+        "host": "172.30.1.2",
+        "ip": "172.30.1.2",
+        "thread_name": "ping-1-172.30.1.2",
+        "icmp_id": 22577,
+        "transmitted": 5,
+        "received": 5,
+        "loss_pct": 0.0,
+        "rtt_min_ms": 0.162,
+        "rtt_avg_ms": 0.531,
+        "rtt_max_ms": 0.922,
+        "one_way_avg_ms": 0.266,
+        "total_msg_peek_calls": 5,
+        "samples": [
+          {
+            "seq": 1,
+            "ok": true,
+            "src_ip": "172.30.1.2",
+            "ttl": 64,
+            "rtt_ms": 0.922,
+            "one_way_delay_ms": 0.461,
+            "msg_peek_calls": 1
+          },
+          {
+            "seq": 2,
+            "ok": true,
+            "src_ip": "172.30.1.2",
+            "ttl": 64,
+            "rtt_ms": 0.756,
+            "one_way_delay_ms": 0.378,
+            "msg_peek_calls": 1
+          },
+          {
+            "seq": 3,
+            "ok": true,
+            "src_ip": "172.30.1.2",
+            "ttl": 64,
+            "rtt_ms": 0.162,
+            "one_way_delay_ms": 0.081,
+            "msg_peek_calls": 1
+          },
+          {
+            "seq": 4,
+            "ok": true,
+            "src_ip": "172.30.1.2",
+            "ttl": 64,
+            "rtt_ms": 0.276,
+            "one_way_delay_ms": 0.138,
+            "msg_peek_calls": 1
+          },
+          {
+            "seq": 5,
+            "ok": true,
+            "src_ip": "172.30.1.2",
+            "ttl": 64,
+            "rtt_ms": 0.542,
+            "one_way_delay_ms": 0.271,
+            "msg_peek_calls": 1
+          }
+        ],
+        "ok": true
+      },
+      {
+        "host": "172.30.2.20",
+        "ip": "172.30.2.20",
+        "thread_name": "ping-2-172.30.2.20",
+        "icmp_id": 21218,
+        "transmitted": 5,
+        "received": 5,
+        "loss_pct": 0.0,
+        "rtt_min_ms": 0.022,
+        "rtt_avg_ms": 0.897,
+        "rtt_max_ms": 2.401,
+        "one_way_avg_ms": 0.448,
+        "total_msg_peek_calls": 6,
+        "samples": [
+          {
+            "seq": 1,
+            "ok": true,
+            "src_ip": "172.30.2.20",
+            "ttl": 63,
+            "rtt_ms": 2.401,
+            "one_way_delay_ms": 1.201,
+            "msg_peek_calls": 2
+          },
+          {
+            "seq": 2,
+            "ok": true,
+            "src_ip": "172.30.2.20",
+            "ttl": 63,
+            "rtt_ms": 0.143,
+            "one_way_delay_ms": 0.072,
+            "msg_peek_calls": 1
+          },
+          {
+            "seq": 3,
+            "ok": true,
+            "src_ip": "172.30.2.20",
+            "ttl": 63,
+            "rtt_ms": 0.101,
+            "one_way_delay_ms": 0.05,
+            "msg_peek_calls": 1
+          },
+          {
+            "seq": 4,
+            "ok": true,
+            "src_ip": "172.30.2.20",
+            "ttl": 63,
+            "rtt_ms": 0.022,
+            "one_way_delay_ms": 0.011,
+            "msg_peek_calls": 1
+          },
+          {
+            "seq": 5,
+            "ok": true,
+            "src_ip": "172.30.2.20",
+            "ttl": 63,
+            "rtt_ms": 1.817,
+            "one_way_delay_ms": 0.909,
+            "msg_peek_calls": 1
+          }
+        ],
+        "ok": true
+      },
+      {
+        "host": "172.30.2.21",
+        "ip": "172.30.2.21",
+        "thread_name": "ping-3-172.30.2.21",
+        "icmp_id": 7315,
+        "transmitted": 5,
+        "received": 5,
+        "loss_pct": 0.0,
+        "rtt_min_ms": 0.073,
+        "rtt_avg_ms": 1.003,
+        "rtt_max_ms": 3.282,
+        "one_way_avg_ms": 0.502,
+        "total_msg_peek_calls": 7,
+        "samples": [
+          {
+            "seq": 1,
+            "ok": true,
+            "src_ip": "172.30.2.21",
+            "ttl": 63,
+            "rtt_ms": 3.282,
+            "one_way_delay_ms": 1.641,
+            "msg_peek_calls": 3
+          },
+          {
+            "seq": 2,
+            "ok": true,
+            "src_ip": "172.30.2.21",
+            "ttl": 63,
+            "rtt_ms": 0.073,
+            "one_way_delay_ms": 0.036,
+            "msg_peek_calls": 1
+          },
+          {
+            "seq": 3,
+            "ok": true,
+            "src_ip": "172.30.2.21",
+            "ttl": 63,
+            "rtt_ms": 0.505,
+            "one_way_delay_ms": 0.253,
+            "msg_peek_calls": 1
+          },
+          {
+            "seq": 4,
+            "ok": true,
+            "src_ip": "172.30.2.21",
+            "ttl": 63,
+            "rtt_ms": 0.079,
+            "one_way_delay_ms": 0.039,
+            "msg_peek_calls": 1
+          },
+          {
+            "seq": 5,
+            "ok": true,
+            "src_ip": "172.30.2.21",
+            "ttl": 63,
+            "rtt_ms": 1.076,
+            "one_way_delay_ms": 0.538,
+            "msg_peek_calls": 1
+          }
+        ],
+        "ok": true
+      }
+    ],
+    "ok": true
+  },
+  "traceroute": {
+    "mode": "traceroute",
+    "hosts_count": 3,
+    "elapsed_s": 4.752,
+    "routes": [
+      {
+        "host": "172.30.2.20",
+        "target_ip": "172.30.2.20",
+        "icmp_id": 28089,
+        "reached": true,
+        "unreachable": false,
+        "hops_count": 2,
+        "hops": [
+          {
+            "ttl": 1,
+            "responder_ip": "172.30.1.2",
+            "status": "time_exceeded",
+            "probes": [
+              {
+                "status": "time_exceeded",
+                "responder_ip": "172.30.1.2",
+                "icmp_type": 11,
+                "icmp_code": 0,
+                "rtt_ms": 0.197,
+                "one_way_delay_ms": 0.098,
+                "detail": "Время жизни истекло при передаче (TTL Exceeded in Transit)",
+                "terminal": false,
+                "seq": 1,
+                "msg_peek_calls": 1
+              },
+              {
+                "status": "time_exceeded",
+                "responder_ip": "172.30.1.2",
+                "icmp_type": 11,
+                "icmp_code": 0,
+                "rtt_ms": 0.04,
+                "one_way_delay_ms": 0.02,
+                "detail": "Время жизни истекло при передаче (TTL Exceeded in Transit)",
+                "terminal": false,
+                "seq": 2,
+                "msg_peek_calls": 1
+              }
+            ]
+          },
+          {
+            "ttl": 2,
+            "responder_ip": "172.30.2.20",
+            "status": "echo_reply",
+            "probes": [
+              {
+                "status": "echo_reply",
+                "responder_ip": "172.30.2.20",
+                "icmp_type": 0,
+                "icmp_code": 0,
+                "rtt_ms": 0.064,
+                "one_way_delay_ms": 0.032,
+                "detail": "Достигнут целевой узел (Echo Reply)",
+                "terminal": true,
+                "seq": 3,
+                "msg_peek_calls": 1
+              },
+              {
+                "status": "echo_reply",
+                "responder_ip": "172.30.2.20",
+                "icmp_type": 0,
+                "icmp_code": 0,
+                "rtt_ms": 0.014,
+                "one_way_delay_ms": 0.007,
+                "detail": "Достигнут целевой узел (Echo Reply)",
+                "terminal": true,
+                "seq": 4,
+                "msg_peek_calls": 1
+              }
+            ]
+          }
+        ],
+        "ok": true
+      },
+      {
+        "host": "172.30.2.21",
+        "target_ip": "172.30.2.21",
+        "icmp_id": 27122,
+        "reached": true,
+        "unreachable": false,
+        "hops_count": 2,
+        "hops": [
+          {
+            "ttl": 1,
+            "responder_ip": "172.30.1.2",
+            "status": "time_exceeded",
+            "probes": [
+              {
+                "status": "time_exceeded",
+                "responder_ip": "172.30.1.2",
+                "icmp_type": 11,
+                "icmp_code": 0,
+                "rtt_ms": 0.063,
+                "one_way_delay_ms": 0.031,
+                "detail": "Время жизни истекло при передаче (TTL Exceeded in Transit)",
+                "terminal": false,
+                "seq": 1,
+                "msg_peek_calls": 1
+              },
+              {
+                "status": "time_exceeded",
+                "responder_ip": "172.30.1.2",
+                "icmp_type": 11,
+                "icmp_code": 0,
+                "rtt_ms": 0.018,
+                "one_way_delay_ms": 0.009,
+                "detail": "Время жизни истекло при передаче (TTL Exceeded in Transit)",
+                "terminal": false,
+                "seq": 2,
+                "msg_peek_calls": 1
+              }
+            ]
+          },
+          {
+            "ttl": 2,
+            "responder_ip": "172.30.2.21",
+            "status": "echo_reply",
+            "probes": [
+              {
+                "status": "echo_reply",
+                "responder_ip": "172.30.2.21",
+                "icmp_type": 0,
+                "icmp_code": 0,
+                "rtt_ms": 0.037,
+                "one_way_delay_ms": 0.018,
+                "detail": "Достигнут целевой узел (Echo Reply)",
+                "terminal": true,
+                "seq": 3,
+                "msg_peek_calls": 1
+              },
+              {
+                "status": "echo_reply",
+                "responder_ip": "172.30.2.21",
+                "icmp_type": 0,
+                "icmp_code": 0,
+                "rtt_ms": 0.012,
+                "one_way_delay_ms": 0.006,
+                "detail": "Достигнут целевой узел (Echo Reply)",
+                "terminal": true,
+                "seq": 4,
+                "msg_peek_calls": 1
+              }
+            ]
+          }
+        ],
+        "ok": true
+      },
+      {
+        "host": "172.30.2.99",
+        "target_ip": "172.30.2.99",
+        "icmp_id": 9515,
+        "reached": false,
+        "unreachable": true,
+        "hops_count": 3,
+        "hops": [
+          {
+            "ttl": 1,
+            "responder_ip": "172.30.1.2",
+            "status": "time_exceeded",
+            "probes": [
+              {
+                "status": "time_exceeded",
+                "responder_ip": "172.30.1.2",
+                "icmp_type": 11,
+                "icmp_code": 0,
+                "rtt_ms": 0.131,
+                "one_way_delay_ms": 0.066,
+                "detail": "Время жизни истекло при передаче (TTL Exceeded in Transit)",
+                "terminal": false,
+                "seq": 1,
+                "msg_peek_calls": 1
+              },
+              {
+                "status": "time_exceeded",
+                "responder_ip": "172.30.1.2",
+                "icmp_type": 11,
+                "icmp_code": 0,
+                "rtt_ms": 0.039,
+                "one_way_delay_ms": 0.02,
+                "detail": "Время жизни истекло при передаче (TTL Exceeded in Transit)",
+                "terminal": false,
+                "seq": 2,
+                "msg_peek_calls": 1
+              }
+            ]
+          },
+          {
+            "ttl": 2,
+            "responder_ip": null,
+            "status": "timeout",
+            "probes": [
+              {
+                "seq": 3,
+                "status": "timeout",
+                "rtt_ms": null
+              },
+              {
+                "seq": 4,
+                "status": "timeout",
+                "rtt_ms": null
+              }
+            ]
+          },
+          {
+            "ttl": 3,
+            "responder_ip": "172.30.1.2",
+            "status": "host_unreachable",
+            "probes": [
+              {
+                "status": "host_unreachable",
+                "responder_ip": "172.30.1.2",
+                "icmp_type": 3,
+                "icmp_code": 1,
+                "rtt_ms": 235.598,
+                "one_way_delay_ms": 117.799,
+                "detail": "Хост недостижим (Host Unreachable)",
+                "terminal": true,
+                "seq": 5,
+                "msg_peek_calls": 98
+              },
+              {
+                "seq": 6,
+                "status": "timeout",
+                "rtt_ms": null
+              }
+            ]
+          }
+        ],
+        "ok": true
+      }
+    ],
+    "ok": true
+  },
+  "defensive_audit": {
+    "hardening": {
+      "os": "Linux",
+      "kernel_params": {
+        "icmp_echo_ignore_broadcasts": "1",
+        "rp_filter_all": "2",
+        "rp_filter_default": "2",
+        "ip_forward": "1"
+      },
+      "smurf_broadcast_protected": true,
+      "mitigations": [
+        "RFC 2644: запретить направленную широковещательную маршрутизацию (no ip directed-broadcast)",
+        "Хосты: игнорировать широковещательные ICMP Echo (net.ipv4.icmp_echo_ignore_broadcasts=1 / bmcastecho=0)",
+        "BCP 38 / uRPF: фильтрация входящих пакетов по обратному маршруту (rp_filter=1)",
+        "Rate-limiting ICMP на пограничных маршрутизаторах и мониторинг аномалий в Wireshark/tshark"
+      ]
+    },
+    "pcap_analysis": {
+      "ok": true,
+      "pcap_path": "/tmp/lab5_icmp.pcap",
+      "icmp_packets_total": 85,
+      "icmp_type_counts": {
+        "8": 43,
+        "0": 33,
+        "11,8": 6,
+        "3,8": 3
+      },
+      "broadcast_echo_alerts": 0,
+      "sample_packets": [
+        {
+          "frame": 1,
+          "time_rel_s": 0.0,
+          "ip_src": "172.30.1.10",
+          "ip_dst": "172.30.1.2",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "8",
+          "icmp_code": "0",
+          "icmp_ident": "22577",
+          "icmp_seq": "1"
+        },
+        {
+          "frame": 2,
+          "time_rel_s": 6.2e-05,
+          "ip_src": "172.30.1.2",
+          "ip_dst": "172.30.1.10",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "0",
+          "icmp_code": "0",
+          "icmp_ident": "22577",
+          "icmp_seq": "1"
+        },
+        {
+          "frame": 3,
+          "time_rel_s": 0.000183,
+          "ip_src": "172.30.1.10",
+          "ip_dst": "172.30.2.20",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "8",
+          "icmp_code": "0",
+          "icmp_ident": "21218",
+          "icmp_seq": "1"
+        },
+        {
+          "frame": 4,
+          "time_rel_s": 0.000223,
+          "ip_src": "172.30.1.10",
+          "ip_dst": "172.30.2.20",
+          "ip_ttl": 63,
+          "ip_len": 72,
+          "icmp_type": "8",
+          "icmp_code": "0",
+          "icmp_ident": "21218",
+          "icmp_seq": "1"
+        },
+        {
+          "frame": 5,
+          "time_rel_s": 0.000243,
+          "ip_src": "172.30.2.20",
+          "ip_dst": "172.30.1.10",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "0",
+          "icmp_code": "0",
+          "icmp_ident": "21218",
+          "icmp_seq": "1"
+        },
+        {
+          "frame": 6,
+          "time_rel_s": 0.000245,
+          "ip_src": "172.30.2.20",
+          "ip_dst": "172.30.1.10",
+          "ip_ttl": 63,
+          "ip_len": 72,
+          "icmp_type": "0",
+          "icmp_code": "0",
+          "icmp_ident": "21218",
+          "icmp_seq": "1"
+        },
+        {
+          "frame": 7,
+          "time_rel_s": 0.000319,
+          "ip_src": "172.30.1.10",
+          "ip_dst": "172.30.2.21",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "8",
+          "icmp_code": "0",
+          "icmp_ident": "7315",
+          "icmp_seq": "1"
+        },
+        {
+          "frame": 8,
+          "time_rel_s": 0.000351,
+          "ip_src": "172.30.1.10",
+          "ip_dst": "172.30.2.21",
+          "ip_ttl": 63,
+          "ip_len": 72,
+          "icmp_type": "8",
+          "icmp_code": "0",
+          "icmp_ident": "7315",
+          "icmp_seq": "1"
+        },
+        {
+          "frame": 9,
+          "time_rel_s": 0.000387,
+          "ip_src": "172.30.2.21",
+          "ip_dst": "172.30.1.10",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "0",
+          "icmp_code": "0",
+          "icmp_ident": "7315",
+          "icmp_seq": "1"
+        },
+        {
+          "frame": 10,
+          "time_rel_s": 0.000389,
+          "ip_src": "172.30.2.21",
+          "ip_dst": "172.30.1.10",
+          "ip_ttl": 63,
+          "ip_len": 72,
+          "icmp_type": "0",
+          "icmp_code": "0",
+          "icmp_ident": "7315",
+          "icmp_seq": "1"
+        },
+        {
+          "frame": 11,
+          "time_rel_s": 0.103573,
+          "ip_src": "172.30.1.10",
+          "ip_dst": "172.30.1.2",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "8",
+          "icmp_code": "0",
+          "icmp_ident": "22577",
+          "icmp_seq": "2"
+        },
+        {
+          "frame": 12,
+          "time_rel_s": 0.103664,
+          "ip_src": "172.30.1.2",
+          "ip_dst": "172.30.1.10",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "0",
+          "icmp_code": "0",
+          "icmp_ident": "22577",
+          "icmp_seq": "2"
+        },
+        {
+          "frame": 13,
+          "time_rel_s": 0.10406,
+          "ip_src": "172.30.1.10",
+          "ip_dst": "172.30.2.20",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "8",
+          "icmp_code": "0",
+          "icmp_ident": "21218",
+          "icmp_seq": "2"
+        },
+        {
+          "frame": 14,
+          "time_rel_s": 0.10407,
+          "ip_src": "172.30.1.10",
+          "ip_dst": "172.30.2.20",
+          "ip_ttl": 63,
+          "ip_len": 72,
+          "icmp_type": "8",
+          "icmp_code": "0",
+          "icmp_ident": "21218",
+          "icmp_seq": "2"
+        },
+        {
+          "frame": 15,
+          "time_rel_s": 0.104088,
+          "ip_src": "172.30.2.20",
+          "ip_dst": "172.30.1.10",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "0",
+          "icmp_code": "0",
+          "icmp_ident": "21218",
+          "icmp_seq": "2"
+        },
+        {
+          "frame": 16,
+          "time_rel_s": 0.10409,
+          "ip_src": "172.30.2.20",
+          "ip_dst": "172.30.1.10",
+          "ip_ttl": 63,
+          "ip_len": 72,
+          "icmp_type": "0",
+          "icmp_code": "0",
+          "icmp_ident": "21218",
+          "icmp_seq": "2"
+        },
+        {
+          "frame": 17,
+          "time_rel_s": 0.104209,
+          "ip_src": "172.30.1.10",
+          "ip_dst": "172.30.2.21",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "8",
+          "icmp_code": "0",
+          "icmp_ident": "7315",
+          "icmp_seq": "2"
+        },
+        {
+          "frame": 18,
+          "time_rel_s": 0.104214,
+          "ip_src": "172.30.1.10",
+          "ip_dst": "172.30.2.21",
+          "ip_ttl": 63,
+          "ip_len": 72,
+          "icmp_type": "8",
+          "icmp_code": "0",
+          "icmp_ident": "7315",
+          "icmp_seq": "2"
+        },
+        {
+          "frame": 19,
+          "time_rel_s": 0.104234,
+          "ip_src": "172.30.2.21",
+          "ip_dst": "172.30.1.10",
+          "ip_ttl": 64,
+          "ip_len": 72,
+          "icmp_type": "0",
+          "icmp_code": "0",
+          "icmp_ident": "7315",
+          "icmp_seq": "2"
+        },
+        {
+          "frame": 20,
+          "time_rel_s": 0.104235,
+          "ip_src": "172.30.2.21",
+          "ip_dst": "172.30.1.10",
+          "ip_ttl": 63,
+          "ip_len": 72,
+          "icmp_type": "0",
+          "icmp_code": "0",
+          "icmp_ident": "7315",
+          "icmp_seq": "2"
+        }
+      ]
+    }
+  }
+}

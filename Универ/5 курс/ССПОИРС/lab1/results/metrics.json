@@ -1,0 +1,90 @@
+{
+  "lab": "lab1",
+  "ok": true,
+  "autocheck": {
+    "host": "127.0.0.1",
+    "port": 40146,
+    "resume_offset": 696320,
+    "time_response": "2026-12-13 03:31:58",
+    "upload_speed": "908.93 KB/s",
+    "download_speed": "1.33 MB/s",
+    "upload_response": "Файл autocheck_l1_9f34a00efd.bin успешно загружен. Скорость: 909.37 КБ/с",
+    "download_response": "Файл autocheck_l1_9f34a00efd.bin успешно отправлен. Скорость: 1.33 МБ/с"
+  },
+  "oob": {
+    "ok": true,
+    "file_size_bytes": 1048576,
+    "upload_response": "Файл autocheck_l1_oob_b6ad9a8ef4.bin успешно загружен. Скорость: 680.82 КБ/с | OOB-меток принято: 5",
+    "download_response": "Файл autocheck_l1_oob_b6ad9a8ef4.bin успешно отправлен. Скорость: 679.58 КБ/с | OOB-меток отправлено: 5",
+    "upload_mb_s": 0.665,
+    "download_mb_s": 0.663,
+    "tx_oob_marks": [
+      {
+        "mark_pct": 20,
+        "normal_bytes_sent": 212992
+      },
+      {
+        "mark_pct": 40,
+        "normal_bytes_sent": 425984
+      },
+      {
+        "mark_pct": 60,
+        "normal_bytes_sent": 630784
+      },
+      {
+        "mark_pct": 80,
+        "normal_bytes_sent": 843776
+      },
+      {
+        "mark_pct": 100,
+        "normal_bytes_sent": 1048576
+      }
+    ],
+    "rx_oob_marks": [
+      {
+        "mark_pct": 20,
+        "normal_bytes_received": 32768
+      },
+      {
+        "mark_pct": 40,
+        "normal_bytes_received": 122880
+      },
+      {
+        "mark_pct": 60,
+        "normal_bytes_received": 286720
+      },
+      {
+        "mark_pct": 80,
+        "normal_bytes_received": 499712
+      },
+      {
+        "mark_pct": 100,
+        "normal_bytes_received": 671744
+      }
+    ],
+    "md5_match": true
+  },
+  "size_scaling": [
+    {
+      "size_mb": 0.5,
+      "upload_mb_s": 0.33,
+      "download_mb_s": 0.33
+    },
+    {
+      "size_mb": 1.0,
+      "upload_mb_s": 0.66,
+      "download_mb_s": 0.66
+    },
+    {
+      "size_mb": 2.0,
+      "upload_mb_s": 1.33,
+      "download_mb_s": 1.33
+    },
+    {
+      "size_mb": 4.0,
+      "upload_mb_s": 2.65,
+      "download_mb_s": 2.67
+    }
+  ],
+  "netstat_sample": []
+}

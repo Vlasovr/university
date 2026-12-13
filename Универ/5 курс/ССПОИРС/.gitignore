@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+*.tmp
+lab*/files/autocheck_*
+lab*/files/_tmp_*
+lab9/data/
+report.json
